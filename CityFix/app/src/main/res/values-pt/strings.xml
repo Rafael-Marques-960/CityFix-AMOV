@@ -1,0 +1,10 @@
+<resources>
+    <string name="confirm">Confirmar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="save">Guardar</string>
+    <string name="back">Voltar</string>
+    <string name="retry">Tentar novamente</string>
+    <string name="logout">Terminar sessão</string>
+
+    <string name="welcome">Bem-vindo ao CityFix</string>
+</resources>

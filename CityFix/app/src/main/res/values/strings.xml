@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name" translatable="false">CityFix</string>
+
+    <string name="confirm">Confirm</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="back">Back</string>
+    <string name="retry">Try again</string>
+    <string name="logout">Sign out</string>
+
+    <string name="welcome">Welcome to CityFix</string>
+</resources>
