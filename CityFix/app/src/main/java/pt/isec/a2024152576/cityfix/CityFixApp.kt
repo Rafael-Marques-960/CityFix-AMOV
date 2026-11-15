@@ -6,7 +6,13 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.storage.Storage
+import org.osmdroid.config.Configuration
 import pt.isec.a2024152576.cityfix.data.AuthRepository
+import pt.isec.a2024152576.cityfix.data.CategoryRepository
+import pt.isec.a2024152576.cityfix.data.IncidentRepository
+import pt.isec.a2024152576.cityfix.data.LocationRepository
+import pt.isec.a2024152576.cityfix.data.MediaRepository
+import java.io.File
 
 class CityFixApp : Application() {
     val supabase by lazy {
@@ -19,4 +25,17 @@ class CityFixApp : Application() {
     }
 
     val authRepository by lazy { AuthRepository(supabase) }
+    val categoryRepository by lazy { CategoryRepository(supabase) }
+    val incidentRepository by lazy { IncidentRepository(supabase) }
+    val locationRepository by lazy { LocationRepository(this) }
+    val mediaRepository by lazy { MediaRepository(this, supabase) }
+
+    override fun onCreate() {
+        super.onCreate()
+        Configuration.getInstance().apply {
+            userAgentValue = packageName
+            osmdroidBasePath = File(cacheDir, "osmdroid")
+            osmdroidTileCache = File(osmdroidBasePath, "tiles")
+        }
+    }
 }

@@ -14,8 +14,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import pt.isec.a2024152576.cityfix.CityFixApp
+import pt.isec.a2024152576.cityfix.ui.navigation.IncidentFormRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.LoginRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.authGraph
+import pt.isec.a2024152576.cityfix.ui.navigation.citizenGraph
 import pt.isec.a2024152576.cityfix.utils.factoryOf
 import pt.isec.a2024152576.cityfix.viewmodel.AuthViewModel
 import pt.isec.a2024152576.cityfix.viewmodel.SessionState
@@ -45,8 +47,11 @@ fun CityFixRoot(app: CityFixApp) {
             }
         }
         is SessionState.Citizen -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(text = "Sessão iniciada como Munícipe: ${state.profile.name}")
+            NavHost(
+                navController = rememberNavController(),
+                startDestination = IncidentFormRoute()
+            ) {
+                citizenGraph(app = app, onSignOut = sessionViewModel::signOut)
             }
         }
         is SessionState.Operator -> {
