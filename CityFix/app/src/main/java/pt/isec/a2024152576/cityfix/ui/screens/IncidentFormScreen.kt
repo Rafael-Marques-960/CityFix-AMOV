@@ -17,7 +17,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,16 +66,16 @@ fun IncidentFormScreen(
     onRetryCategories: () -> Unit,
     onMediaPicked: (Uri) -> Unit,
     onMediaRemoved: (PickedMedia) -> Unit,
-    onSignOutClick: () -> Unit,
+    onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.incident_new)) },
-                actions = {
-                    IconButton(onClick = onSignOutClick) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = stringResource(R.string.logout))
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }
             )
@@ -231,7 +231,7 @@ private fun IncidentFormScreenPreview() {
             onRetryCategories = {},
             onMediaPicked = {},
             onMediaRemoved = {},
-            onSignOutClick = {}
+            onBackClick = {}
         )
     }
 }

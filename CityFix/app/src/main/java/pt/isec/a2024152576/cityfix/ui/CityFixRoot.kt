@@ -14,7 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import pt.isec.a2024152576.cityfix.CityFixApp
-import pt.isec.a2024152576.cityfix.ui.navigation.IncidentFormRoute
+import pt.isec.a2024152576.cityfix.ui.navigation.MyIncidentsRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.LoginRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.authGraph
 import pt.isec.a2024152576.cityfix.ui.navigation.citizenGraph
@@ -47,11 +47,12 @@ fun CityFixRoot(app: CityFixApp) {
             }
         }
         is SessionState.Citizen -> {
+            val citizenNavController = rememberNavController()
             NavHost(
-                navController = rememberNavController(),
-                startDestination = IncidentFormRoute()
+                navController = citizenNavController,
+                startDestination = MyIncidentsRoute
             ) {
-                citizenGraph(app = app, onSignOut = sessionViewModel::signOut)
+                citizenGraph(app = app, navController = citizenNavController, onSignOut = sessionViewModel::signOut)
             }
         }
         is SessionState.Operator -> {

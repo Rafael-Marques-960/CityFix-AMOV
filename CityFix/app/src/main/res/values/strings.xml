@@ -67,4 +67,23 @@
     <string name="media_video_description">Attached video</string>
     <string name="error_media">Could not attach the file</string>
     <string name="error_upload_media">The ticket was created but the files could not be sent. Try again.</string>
+    <string name="my_incidents">My tickets</string>
+    <string name="my_incidents_empty">You have not reported any ticket yet</string>
+    <string name="my_incidents_filter_empty">No tickets with this status</string>
+    <string name="error_load_incidents">Could not load the tickets</string>
+    <string name="visibility_private_short">Private</string>
+    <string name="filter_all">All</string>
+    <string name="filter_open">Open</string>
+    <string name="filter_in_progress">In progress</string>
+    <string name="filter_resolved">Resolved</string>
+    <string name="status_open">Open</string>
+    <string name="status_info_request">Information requested</string>
+    <string name="status_in_resolution">In progress</string>
+    <string name="status_resolved">Resolved</string>
+    <string name="status_closed">Closed</string>
+    <string name="map_expand">Expand map</string>
+    <string name="map_close">Close map</string>
+    <string name="location_selected">Selected location: %1$s</string>
+    <string name="location_hint_fullscreen">Tap the map to choose the location. Drag to move and pinch to zoom</string>
+    <string name="done">Done</string>
 </resources>
