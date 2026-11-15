@@ -37,7 +37,8 @@ class SessionViewModel(
                 when (status) {
                     is SessionStatus.Authenticated -> evaluateAuthenticatedSession()
                     is SessionStatus.NotAuthenticated -> _sessionState.value = SessionState.Anonymous
-                    else -> _sessionState.value = SessionState.Loading
+                    is SessionStatus.Initializing -> Unit
+                    is SessionStatus.RefreshFailure -> Unit
                 }
             }
         }
@@ -45,10 +46,11 @@ class SessionViewModel(
 
     fun evaluateAuthenticatedSession() {
         viewModelScope.launch {
-            _sessionState.value = SessionState.Loading
             val profile = authRepository.getCurrentProfile()
             if (profile == null) {
-                _sessionState.value = SessionState.Anonymous
+                if (_sessionState.value == SessionState.Loading) {
+                    _sessionState.value = SessionState.Anonymous
+                }
                 return@launch
             }
 
