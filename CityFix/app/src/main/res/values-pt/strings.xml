@@ -65,4 +65,23 @@
     <string name="media_video_description">Vídeo anexado</string>
     <string name="error_media">Não foi possível anexar o ficheiro</string>
     <string name="error_upload_media">A ocorrência foi criada mas não foi possível enviar os ficheiros. Tente novamente.</string>
+    <string name="my_incidents">As minhas ocorrências</string>
+    <string name="my_incidents_empty">Ainda não registou nenhuma ocorrência</string>
+    <string name="my_incidents_filter_empty">Não há ocorrências neste estado</string>
+    <string name="error_load_incidents">Não foi possível carregar as ocorrências</string>
+    <string name="visibility_private_short">Privada</string>
+    <string name="filter_all">Todas</string>
+    <string name="filter_open">Abertas</string>
+    <string name="filter_in_progress">Em resolução</string>
+    <string name="filter_resolved">Resolvidas</string>
+    <string name="status_open">Aberta</string>
+    <string name="status_info_request">Informação pedida</string>
+    <string name="status_in_resolution">Em resolução</string>
+    <string name="status_resolved">Resolvida</string>
+    <string name="status_closed">Fechada</string>
+    <string name="map_expand">Ampliar mapa</string>
+    <string name="map_close">Fechar mapa</string>
+    <string name="location_selected">Local escolhido: %1$s</string>
+    <string name="location_hint_fullscreen">Toque no mapa para escolher o local. Arraste para mover e afaste dois dedos para fazer zoom</string>
+    <string name="done">Concluído</string>
 </resources>
