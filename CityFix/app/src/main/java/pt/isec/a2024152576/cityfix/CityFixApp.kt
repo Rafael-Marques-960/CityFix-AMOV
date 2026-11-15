@@ -6,6 +6,7 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.storage.Storage
+import pt.isec.a2024152576.cityfix.data.AuthRepository
 
 class CityFixApp : Application() {
     val supabase by lazy {
@@ -16,4 +17,6 @@ class CityFixApp : Application() {
             install(Realtime)
         }
     }
+
+    val authRepository by lazy { AuthRepository(supabase) }
 }

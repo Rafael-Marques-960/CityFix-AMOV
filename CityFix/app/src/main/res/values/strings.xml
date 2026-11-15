@@ -7,6 +7,30 @@
     <string name="back">Back</string>
     <string name="retry">Try again</string>
     <string name="logout">Sign out</string>
-
+    <string name="error_field_required">This field is required</string>
+    <string name="error_invalid_email">Invalid email address</string>
+    <string name="error_email_domain">Email must belong to cm-coimbra.pt</string>
+    <string name="error_invalid_phone">Invalid phone number</string>
+    <string name="error_password_too_short">Password must have at least 8 characters</string>
+    <string name="error_invalid_nif">Invalid NIF (9 digits required)</string>
+    <string name="error_nif_taken">This NIF is already registered</string>
+    <string name="error_register_failed">Registration failed. Please check your data</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_name">Full Name</string>
+    <string name="auth_phone">Phone Number</string>
+    <string name="auth_nif">NIF</string>
+    <string name="auth_impact_detection">Enable Impact Detection</string>
+    <string name="auth_sign_in">Sign In</string>
+    <string name="auth_sign_up">Sign Up</string>
+    <string name="auth_citizen_registration">Citizen Registration</string>
+    <string name="auth_operator_registration">Operator Registration</string>
+    <string name="login_subtitle">Citizen participation and incident tracking</string>
+    <string name="login_forgot_password">Forgot password?</string>
+    <string name="login_continue_anonymous">Continue without account</string>
+    <string name="register_confirm_password">Confirm Password</string>
+    <string name="register_location_label">Pick Residence Location</string>
+    <string name="error_passwords_do_not_match">Passwords do not match</string>
+    <string name="error_login_failed">Invalid email or password</string>
     <string name="welcome">Welcome to CityFix</string>
 </resources>

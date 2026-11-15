@@ -5,6 +5,30 @@
     <string name="back">Voltar</string>
     <string name="retry">Tentar novamente</string>
     <string name="logout">Terminar sessão</string>
-
+    <string name="error_field_required">Este campo é obrigatório</string>
+    <string name="error_invalid_email">Endereço de email inválido</string>
+    <string name="error_email_domain">O email tem de pertencer ao domínio cm-coimbra.pt</string>
+    <string name="error_invalid_phone">Número de telefone inválido</string>
+    <string name="error_password_too_short">A palavra-passe tem de ter pelo menos 8 caracteres</string>
+    <string name="error_invalid_nif">NIF inválido (9 dígitos com dígito de controlo)</string>
+    <string name="error_nif_taken">Este NIF já se encontra registado</string>
+    <string name="error_register_failed">Falha no registo. Verifique os dados inseridos</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Palavra-passe</string>
+    <string name="auth_name">Nome Completo</string>
+    <string name="auth_phone">Número de Telefone</string>
+    <string name="auth_nif">NIF</string>
+    <string name="auth_impact_detection">Ativar Deteção de Impactos</string>
+    <string name="auth_sign_in">Entrar</string>
+    <string name="auth_sign_up">Registar</string>
+    <string name="auth_citizen_registration">Registo de Munícipe</string>
+    <string name="auth_operator_registration">Registo de Operador</string>
+    <string name="login_subtitle">Participação cívica e gestão de ocorrências</string>
+    <string name="login_forgot_password">Esqueceu-se da palavra-passe?</string>
+    <string name="login_continue_anonymous">Continuar sem conta</string>
+    <string name="register_confirm_password">Confirmar Palavra-passe</string>
+    <string name="register_location_label">Selecionar Local de Residência</string>
+    <string name="error_passwords_do_not_match">As palavras-passe não coincidem</string>
+    <string name="error_login_failed">Email ou palavra-passe incorretos</string>
     <string name="welcome">Bem-vindo ao CityFix</string>
 </resources>

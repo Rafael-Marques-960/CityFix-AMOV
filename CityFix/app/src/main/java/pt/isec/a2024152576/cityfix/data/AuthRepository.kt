@@ -1,0 +1,147 @@
+package pt.isec.a2024152576.cityfix.data
+
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.mfa.FactorType
+import io.github.jan.supabase.auth.mfa.MfaFactor
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import pt.isec.a2024152576.cityfix.model.NifAvailableParams
+import pt.isec.a2024152576.cityfix.model.Profile
+import pt.isec.a2024152576.cityfix.model.ProfileType
+
+class AuthRepository(private val supabase: SupabaseClient) {
+
+    val sessionStatus: StateFlow<io.github.jan.supabase.auth.status.SessionStatus>
+        get() = supabase.auth.sessionStatus
+
+    fun currentUserId(): String? = supabase.auth.currentUserOrNull()?.id
+
+    suspend fun isNifAvailable(profileType: ProfileType, nif: String): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                supabase.postgrest.rpc(
+                    "nif_available",
+                    NifAvailableParams(profileType, nif.trim())
+                ).decodeAs<Boolean>()
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+    suspend fun signUpCitizen(
+        name: String,
+        email: String,
+        phone: String,
+        nif: String,
+        password: String,
+        latitude: Double,
+        longitude: Double,
+        impactDetection: Boolean
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val userData = buildJsonObject {
+                put("profile_type", ProfileType.CITIZEN.name)
+                put("name", name.trim())
+                put("phone", phone.trim())
+                put("nif", nif.trim())
+                put("latitude", latitude)
+                put("longitude", longitude)
+                put("impact_detection", impactDetection)
+            }
+
+            supabase.auth.signUpWith(Email) {
+                this.email = email.trim()
+                this.password = password
+                this.data = userData
+            }
+            Unit
+        }
+    }
+
+    suspend fun signUpOperator(
+        name: String,
+        email: String,
+        phone: String,
+        nif: String,
+        password: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val userData = buildJsonObject {
+                put("profile_type", ProfileType.OPERATOR.name)
+                put("name", name.trim())
+                put("phone", phone.trim())
+                put("nif", nif.trim())
+            }
+
+            supabase.auth.signUpWith(Email) {
+                this.email = email.trim()
+                this.password = password
+                this.data = userData
+            }
+            Unit
+        }
+    }
+
+    suspend fun signIn(email: String, password: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.auth.signInWith(Email) {
+                    this.email = email.trim()
+                    this.password = password
+                }
+                Unit
+            }
+        }
+
+    suspend fun signOut(): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.auth.signOut()
+            Unit
+        }
+    }
+
+    suspend fun getCurrentProfile(): Profile? = withContext(Dispatchers.IO) {
+        val uid = currentUserId() ?: return@withContext null
+        try {
+            supabase.postgrest.from("profiles")
+                .select {
+                    filter {
+                        eq("id", uid)
+                    }
+                }
+                .decodeSingleOrNull<Profile>()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun resetPasswordForEmail(email: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.auth.resetPasswordForEmail(email.trim())
+                Unit
+            }
+        }
+
+    suspend fun enrollTotp(friendlyName: String = "CityFix"): Result<MfaFactor<FactorType.TOTP.Response>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.auth.mfa.enroll(FactorType.TOTP, friendlyName)
+            }
+        }
+
+    suspend fun verifyMfaCode(factorId: String, code: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.auth.mfa.createChallengeAndVerify(factorId, code.trim())
+                Unit
+            }
+        }
+}
