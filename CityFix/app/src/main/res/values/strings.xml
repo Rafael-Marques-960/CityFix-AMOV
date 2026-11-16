@@ -197,4 +197,14 @@
     <string name="stat_active_sub">of all tickets are still open</string>
     <string name="active_tickets_nearby">Active tickets nearby</string>
     <string name="public_tickets_title">Public tickets</string>
+    <string name="impact_channel_name">Impact detection</string>
+    <string name="impact_channel_description">Alerts when a strong bump is detected while moving</string>
+    <string name="impact_title">Impact detected</string>
+    <string name="impact_text">A strong bump was detected. Do you want to report a pavement problem here?</string>
+    <string name="impact_dismiss">Dismiss</string>
+    <string name="impact_report">Report</string>
+    <string name="location_search_hint">Search address or place</string>
+    <string name="location_search_clear">Clear search</string>
+    <string name="incident_joined_group">Joined an existing ticket in this location</string>
+    <string name="incident_pending_sync">Waiting for connection</string>
 </resources>

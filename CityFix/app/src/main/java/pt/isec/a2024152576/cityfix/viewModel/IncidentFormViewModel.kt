@@ -16,6 +16,7 @@ import pt.isec.a2024152576.cityfix.data.LocationRepository
 import pt.isec.a2024152576.cityfix.data.MediaRepository
 import pt.isec.a2024152576.cityfix.data.UploadQueue
 import pt.isec.a2024152576.cityfix.model.Category
+import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.model.PendingIncident
 import pt.isec.a2024152576.cityfix.model.PickedMedia
 import pt.isec.a2024152576.cityfix.model.Situation
@@ -36,6 +37,7 @@ data class IncidentFormUiState(
     val isLoading: Boolean = false,
     @StringRes val formError: Int? = null,
     val submittedId: Long? = null,
+    val joinedGroup: Boolean = false,
     val queued: Boolean = false
 ) {
     val isValid: Boolean
@@ -48,8 +50,13 @@ class IncidentFormViewModel(
     private val incidentRepository: IncidentRepository,
     private val locationRepository: LocationRepository,
     private val mediaRepository: MediaRepository,
-    private val uploadQueue: UploadQueue
+    private val uploadQueue: UploadQueue,
+    private val prefillPavement: Boolean = false
 ) : ViewModel() {
+
+    companion object {
+        const val PAVEMENT_CATEGORY = "Public roads"
+    }
 
     private val _state = MutableStateFlow(IncidentFormUiState())
     val state: StateFlow<IncidentFormUiState> = _state.asStateFlow()
@@ -62,7 +69,18 @@ class IncidentFormViewModel(
     fun loadCategories() {
         viewModelScope.launch {
             categoryRepository.active()
-                .onSuccess { list -> _state.update { it.copy(categories = list, formError = null) } }
+                .onSuccess { list ->
+                    _state.update {
+                        val pavement = if (prefillPavement && it.category == null) {
+                            list.firstOrNull { category -> category.name == PAVEMENT_CATEGORY }
+                        } else null
+                        if (pavement != null) {
+                            it.copy(categories = list, category = pavement, situation = Situation.DAMAGE, formError = null)
+                        } else {
+                            it.copy(categories = list, formError = null)
+                        }
+                    }
+                }
                 .onFailure { _state.update { it.copy(formError = R.string.error_load_categories) } }
         }
     }
@@ -130,7 +148,11 @@ class IncidentFormViewModel(
             mediaRepository.upload(id, current.media)
                 .onSuccess {
                     current.media.forEach { mediaRepository.delete(it) }
-                    _state.update { it.copy(isLoading = false, submittedId = id) }
+                    val joined = incidentRepository.incident(id, IncidentView.CITIZEN)
+                        .getOrNull()
+                        ?.let { it.authorCount > 1 }
+                        ?: false
+                    _state.update { it.copy(isLoading = false, submittedId = id, joinedGroup = joined) }
                 }
                 .onFailure { queue(PendingIncident(params, current.media, id)) }
         }

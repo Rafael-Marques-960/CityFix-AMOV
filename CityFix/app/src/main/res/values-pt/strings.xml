@@ -195,4 +195,14 @@
     <string name="stat_active_sub">de todas as ocorrências continuam abertas</string>
     <string name="active_tickets_nearby">Ocorrências ativas por perto</string>
     <string name="public_tickets_title">Ocorrências públicas</string>
+    <string name="impact_channel_name">Deteção de impactos</string>
+    <string name="impact_channel_description">Alertas quando é detetado um impacto forte em movimento</string>
+    <string name="impact_title">Impacto detetado</string>
+    <string name="impact_text">Foi detetado um impacto forte. Quer reportar um problema no pavimento neste local?</string>
+    <string name="impact_dismiss">Ignorar</string>
+    <string name="impact_report">Reportar</string>
+    <string name="location_search_hint">Pesquisar morada ou local</string>
+    <string name="location_search_clear">Limpar pesquisa</string>
+    <string name="incident_joined_group">Juntou-se a uma ocorrência existente neste local</string>
+    <string name="incident_pending_sync">A aguardar ligação</string>
 </resources>

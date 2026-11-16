@@ -133,6 +133,7 @@ fun NavGraphBuilder.citizenGraph(
     )
 
     composable<IncidentFormRoute> { backStack ->
+        val route = backStack.toRoute<IncidentFormRoute>()
         val viewModel: IncidentFormViewModel = viewModel(
             viewModelStoreOwner = backStack,
             factory = factoryOf {
@@ -141,7 +142,8 @@ fun NavGraphBuilder.citizenGraph(
                     app.incidentRepository,
                     app.locationRepository,
                     app.mediaRepository,
-                    app.uploadQueue
+                    app.uploadQueue,
+                    route.prefillPavement
                 )
             }
         )
@@ -157,6 +159,9 @@ fun NavGraphBuilder.citizenGraph(
 
         LaunchedEffect(state.submittedId) {
             if (state.submittedId != null) {
+                if (state.joinedGroup) {
+                    Toast.makeText(context, R.string.incident_joined_group, Toast.LENGTH_LONG).show()
+                }
                 navController.popBackStack()
             }
         }
