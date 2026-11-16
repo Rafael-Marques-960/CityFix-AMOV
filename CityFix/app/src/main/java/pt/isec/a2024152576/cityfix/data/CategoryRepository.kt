@@ -5,6 +5,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import pt.isec.a2024152576.cityfix.model.Category
 
 class CategoryRepository(private val supabase: SupabaseClient) {
@@ -17,6 +19,39 @@ class CategoryRepository(private val supabase: SupabaseClient) {
                     order("name", Order.ASCENDING)
                 }
                 .decodeList<Category>()
+        }
+    }
+
+    suspend fun all(): Result<List<Category>> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("categories")
+                .select {
+                    order("name", Order.ASCENDING)
+                }
+                .decodeList<Category>()
+        }
+    }
+
+    suspend fun toggle(id: Long, active: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("categories").update(
+                buildJsonObject { put("active", active) }
+            ) {
+                filter { eq("id", id) }
+            }
+            Unit
+        }
+    }
+
+    suspend fun create(name: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("categories").insert(
+                buildJsonObject {
+                    put("name", name.trim())
+                    put("active", true)
+                }
+            )
+            Unit
         }
     }
 }

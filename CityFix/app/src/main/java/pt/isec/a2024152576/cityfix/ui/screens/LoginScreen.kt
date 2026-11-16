@@ -1,18 +1,27 @@
 package pt.isec.a2024152576.cityfix.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -21,10 +30,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.ui.components.AppTextField
 import pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme
@@ -52,60 +64,93 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(28.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_pin),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(48.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             Text(
                 text = stringResource(R.string.app_name),
+                fontSize = 32.sp,
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.primary
             )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
             Text(
                 text = stringResource(R.string.login_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             AppTextField(
                 value = state.email,
                 onValueChange = onEmailChange,
                 label = R.string.auth_email,
                 error = state.emailError,
+                leadingIcon = Icons.Default.Email,
                 keyboardType = KeyboardType.Email,
                 enabled = !state.isLoading
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             AppTextField(
                 value = state.password,
                 onValueChange = onPasswordChange,
                 label = R.string.auth_password,
                 error = state.passwordError,
+                leadingIcon = Icons.Default.Lock,
                 keyboardType = KeyboardType.Password,
                 isPassword = true,
                 enabled = !state.isLoading
             )
 
-            state.formError?.let {
+            if (state.formError != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = stringResource(it),
+                    text = stringResource(state.formError),
                     color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = onLoginClick,
-                enabled = state.isValid && !state.isLoading,
-                modifier = Modifier.fillMaxWidth()
+                enabled = !state.isLoading,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
             ) {
                 if (state.isLoading) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary)
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 } else {
-                    Text(stringResource(R.string.auth_sign_in))
+                    Text(text = stringResource(R.string.auth_sign_in))
                 }
             }
 
@@ -113,31 +158,57 @@ fun LoginScreen(
                 onClick = onForgotPasswordClick,
                 enabled = !state.isLoading
             ) {
-                Text(stringResource(R.string.login_forgot_password))
+                Text(text = stringResource(R.string.login_forgot_password))
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = stringResource(R.string.login_no_account),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedButton(
-                onClick = onContinueAnonymousClick,
+                onClick = onRegisterCitizenClick,
                 enabled = !state.isLoading,
-                modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
             ) {
-                Text(stringResource(R.string.login_continue_anonymous))
+                Text(text = stringResource(R.string.login_register_citizen))
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+            FilledTonalButton(
+                onClick = onRegisterOperatorClick,
+                enabled = !state.isLoading,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
             ) {
-                TextButton(onClick = onRegisterCitizenClick) {
-                    Text(stringResource(R.string.auth_citizen_registration))
-                }
-                TextButton(onClick = onRegisterOperatorClick) {
-                    Text(stringResource(R.string.auth_operator_registration))
-                }
+                Text(text = stringResource(R.string.login_register_operator))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            TextButton(
+                onClick = onContinueAnonymousClick,
+                enabled = !state.isLoading
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_public),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(text = stringResource(R.string.login_continue_anonymous))
             }
         }
     }

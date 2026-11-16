@@ -36,10 +36,15 @@ class SessionViewModel(
             authRepository.sessionStatus.collect { status ->
                 when (status) {
                     is SessionStatus.Authenticated -> evaluateAuthenticatedSession()
-                    is SessionStatus.NotAuthenticated -> _sessionState.value = SessionState.Anonymous
+                    is SessionStatus.NotAuthenticated, is SessionStatus.RefreshFailure -> _sessionState.value = SessionState.Anonymous
                     is SessionStatus.Initializing -> Unit
-                    is SessionStatus.RefreshFailure -> Unit
                 }
+            }
+        }
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(2500)
+            if (_sessionState.value == SessionState.Loading) {
+                _sessionState.value = SessionState.Anonymous
             }
         }
     }

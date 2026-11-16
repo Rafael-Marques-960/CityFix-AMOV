@@ -58,6 +58,28 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.delay
+import pt.isec.a2024152576.cityfix.utils.AddressSuggestion
 import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.utils.GeoUtils
 import java.util.Locale
@@ -143,6 +165,7 @@ fun LocationPicker(
     val context = LocalContext.current
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(false) }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
@@ -156,7 +179,7 @@ fun LocationPicker(
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
@@ -240,6 +263,39 @@ private fun FullScreenMap(
     onUseCurrentLocation: () -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
+    var streetQuery by rememberSaveable { mutableStateOf("") }
+    var isUserTyping by remember { mutableStateOf(false) }
+    var isSearching by remember { mutableStateOf(false) }
+    var searchError by remember { mutableStateOf(false) }
+    var suggestions by remember { mutableStateOf(emptyList<AddressSuggestion>()) }
+    var showSuggestions by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(latitude, longitude) {
+        if (latitude != null && longitude != null && streetQuery.isBlank()) {
+            val resolved = GeoUtils.findAddressFromCoordinates(context, latitude, longitude)
+            if (!resolved.isNullOrBlank()) {
+                isUserTyping = false
+                streetQuery = resolved
+            }
+        }
+    }
+
+    LaunchedEffect(streetQuery, isUserTyping) {
+        if (isUserTyping && streetQuery.length >= 3) {
+            delay(350)
+            isSearching = true
+            val results = GeoUtils.searchAddressSuggestions(context, streetQuery)
+            suggestions = results
+            showSuggestions = results.isNotEmpty()
+            isSearching = false
+        } else if (streetQuery.length < 3) {
+            suggestions = emptyList()
+            showSuggestions = false
+        }
+    }
+
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
             topBar = {
@@ -253,24 +309,168 @@ private fun FullScreenMap(
                 )
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                OsmMap(
-                    latitude = latitude ?: GeoUtils.CENTER_LAT,
-                    longitude = longitude ?: GeoUtils.CENTER_LNG,
-                    showMarker = latitude != null && longitude != null,
-                    insideScroll = false,
-                    onPick = onLocationSelected,
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)
-                )
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(R.string.location_hint_fullscreen),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                Column(Modifier.fillMaxSize()) {
+                    Spacer(Modifier.height(76.dp))
+                    OsmMap(
+                        latitude = latitude ?: GeoUtils.CENTER_LAT,
+                        longitude = longitude ?: GeoUtils.CENTER_LNG,
+                        showMarker = latitude != null && longitude != null,
+                        insideScroll = false,
+                        onPick = { lat, lng ->
+                            showSuggestions = false
+                            isUserTyping = false
+                            onLocationSelected(lat, lng)
+                            coroutineScope.launch {
+                                val addr = GeoUtils.findAddressFromCoordinates(context, lat, lng)
+                                if (!addr.isNullOrBlank()) {
+                                    streetQuery = addr
+                                    searchError = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)
                     )
-                    UseLocationButton(onUseCurrentLocation)
-                    Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.done))
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(R.string.location_hint_fullscreen),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        UseLocationButton(onUseCurrentLocation)
+                        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.done))
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = streetQuery,
+                        onValueChange = {
+                            streetQuery = it
+                            isUserTyping = true
+                            searchError = false
+                        },
+                        label = { Text(stringResource(R.string.location_search_street)) },
+                        placeholder = { Text(stringResource(R.string.location_search_street_hint)) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, contentDescription = null)
+                        },
+                        trailingIcon = {
+                            if (isSearching) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else if (streetQuery.isNotBlank()) {
+                                IconButton(onClick = {
+                                    coroutineScope.launch {
+                                        isSearching = true
+                                        val coords = GeoUtils.findCoordinatesFromAddress(context, streetQuery)
+                                        if (coords != null) {
+                                            onLocationSelected(coords.first, coords.second)
+                                            searchError = false
+                                            showSuggestions = false
+                                        } else {
+                                            searchError = true
+                                        }
+                                        isSearching = false
+                                    }
+                                }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.search))
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        isError = searchError,
+                        supportingText = if (searchError) {
+                            { Text(stringResource(R.string.location_street_not_found)) }
+                        } else null,
+                        shape = RoundedCornerShape(24.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            if (streetQuery.isNotBlank()) {
+                                coroutineScope.launch {
+                                    isSearching = true
+                                    val coords = GeoUtils.findCoordinatesFromAddress(context, streetQuery)
+                                    if (coords != null) {
+                                        onLocationSelected(coords.first, coords.second)
+                                        searchError = false
+                                        showSuggestions = false
+                                    } else {
+                                        searchError = true
+                                    }
+                                    isSearching = false
+                                }
+                            }
+                        }),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (showSuggestions && suggestions.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            shadowElevation = 8.dp,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        ) {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 240.dp)
+                            ) {
+                                items(suggestions) { suggestion ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                isUserTyping = false
+                                                streetQuery = suggestion.title
+                                                showSuggestions = false
+                                                searchError = false
+                                                onLocationSelected(suggestion.latitude, suggestion.longitude)
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                text = suggestion.title,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = suggestion.subtitle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

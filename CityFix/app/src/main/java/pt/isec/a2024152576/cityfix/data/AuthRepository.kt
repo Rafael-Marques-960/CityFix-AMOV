@@ -15,6 +15,8 @@ import kotlinx.serialization.json.put
 import pt.isec.a2024152576.cityfix.model.NifAvailableParams
 import pt.isec.a2024152576.cityfix.model.Profile
 import pt.isec.a2024152576.cityfix.model.ProfileType
+import io.github.jan.supabase.storage.storage
+
 
 class AuthRepository(private val supabase: SupabaseClient) {
 
@@ -86,6 +88,64 @@ class AuthRepository(private val supabase: SupabaseClient) {
                 this.data = userData
             }
             Unit
+        }
+    }
+
+    suspend fun updateProfile(
+        phone: String,
+        photoUrl: String?,
+        impactDetection: Boolean
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val uid = currentUserId() ?: return@withContext Result.failure(IllegalStateException("No active session"))
+        runCatching {
+            supabase.postgrest.from("profiles").update(
+                pt.isec.a2024152576.cityfix.model.ProfileUpdate(
+                    phone = phone.trim(),
+                    photoUrl = photoUrl,
+                    impactDetection = impactDetection
+                )
+            ) {
+                filter { eq("id", uid) }
+            }
+            Unit
+        }
+    }
+
+    suspend fun getPendingCitizens(): List<Profile> = withContext(Dispatchers.IO) {
+        try {
+            supabase.postgrest.from("profiles")
+                .select {
+                    filter {
+                        eq("profile_type", ProfileType.CITIZEN.name)
+                        eq("status", pt.isec.a2024152576.cityfix.model.ProfileStatus.PENDING.name)
+                    }
+                }
+                .decodeList<Profile>()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun activateCitizen(citizenId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("profiles").update(
+                buildJsonObject {
+                    put("status", pt.isec.a2024152576.cityfix.model.ProfileStatus.ACTIVE.name)
+                }
+            ) {
+                filter { eq("id", citizenId) }
+            }
+            Unit
+        }
+    }
+
+    suspend fun uploadAvatar(bytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
+        val uid = currentUserId() ?: return@withContext Result.failure(IllegalStateException("No active session"))
+        runCatching {
+            val bucket = supabase.storage.from("profiles")
+            val path = "$uid/avatar_${System.currentTimeMillis()}.jpg"
+            bucket.upload(path, bytes) { upsert = true }
+            bucket.publicUrl(path)
         }
     }
 

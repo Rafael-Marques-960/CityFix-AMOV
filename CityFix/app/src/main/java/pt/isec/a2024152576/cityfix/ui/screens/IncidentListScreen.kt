@@ -59,7 +59,8 @@ fun IncidentListScreen(
     onBackClick: (() -> Unit)? = null,
     onPublicClick: (() -> Unit)? = null,
     onSignOutClick: (() -> Unit)? = null,
-    onNewIncidentClick: (() -> Unit)? = null
+    onNewIncidentClick: (() -> Unit)? = null,
+    bottomBar: @Composable () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -86,6 +87,7 @@ fun IncidentListScreen(
                 }
             )
         },
+        bottomBar = bottomBar,
         floatingActionButton = {
             onNewIncidentClick?.let {
                 ExtendedFloatingActionButton(

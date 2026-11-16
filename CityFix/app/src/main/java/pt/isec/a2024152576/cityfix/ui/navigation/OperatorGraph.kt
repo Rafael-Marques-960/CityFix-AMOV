@@ -1,5 +1,10 @@
 package pt.isec.a2024152576.cityfix.ui.navigation
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -8,12 +13,26 @@ import pt.isec.a2024152576.cityfix.CityFixApp
 import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.model.IncidentFilter
 import pt.isec.a2024152576.cityfix.model.IncidentView
+import pt.isec.a2024152576.cityfix.ui.components.OperatorBottomBar
+import pt.isec.a2024152576.cityfix.ui.screens.CategoriesScreen
+import pt.isec.a2024152576.cityfix.ui.screens.CitizensScreen
+import pt.isec.a2024152576.cityfix.ui.screens.MfaEnrollScreen
+import pt.isec.a2024152576.cityfix.ui.screens.ProfileScreen
+import pt.isec.a2024152576.cityfix.utils.factoryOf
+import pt.isec.a2024152576.cityfix.viewmodel.AuthViewModel
+import pt.isec.a2024152576.cityfix.viewmodel.CategoriesViewModel
+import pt.isec.a2024152576.cityfix.viewmodel.CitizensViewModel
+import pt.isec.a2024152576.cityfix.viewmodel.ProfileViewModel
 
 fun NavGraphBuilder.operatorGraph(
     app: CityFixApp,
     navController: NavController,
     onSignOut: () -> Unit
 ) {
+    val bottomBar = @Composable {
+        OperatorBottomBar(navController = navController)
+    }
+
     composable<OperatorIncidentsRoute> { backStack ->
         IncidentListDestination(
             owner = backStack,
@@ -26,7 +45,8 @@ fun NavGraphBuilder.operatorGraph(
             },
             changes = app.incidentRepository.incidentChanges(),
             onIncidentClick = { navController.navigate(IncidentDetailRoute(it)) },
-            onSignOutClick = onSignOut
+            onSignOutClick = onSignOut,
+            bottomBar = bottomBar
         )
     }
 
@@ -38,6 +58,87 @@ fun NavGraphBuilder.operatorGraph(
             incidentId = route.incidentId,
             view = IncidentView.OPERATOR,
             onBackClick = { navController.navigateUp() }
+        )
+    }
+
+    composable<CitizensRoute> { backStack ->
+        val viewModel: CitizensViewModel = viewModel(
+            viewModelStoreOwner = backStack,
+            factory = factoryOf { CitizensViewModel(app.authRepository) }
+        )
+        val state by viewModel.state.collectAsStateWithLifecycle()
+
+        CitizensScreen(
+            state = state,
+            onActivateCitizen = viewModel::activateCitizen,
+            onRefresh = viewModel::refresh,
+            onSignOutClick = onSignOut,
+            bottomBar = bottomBar
+        )
+    }
+
+    composable<CategoriesRoute> { backStack ->
+        val viewModel: CategoriesViewModel = viewModel(
+            viewModelStoreOwner = backStack,
+            factory = factoryOf { CategoriesViewModel(app.categoryRepository) }
+        )
+        val state by viewModel.state.collectAsStateWithLifecycle()
+
+        CategoriesScreen(
+            state = state,
+            onToggleCategory = viewModel::toggleCategory,
+            onOpenCreateDialog = viewModel::openCreateDialog,
+            onCloseCreateDialog = viewModel::closeCreateDialog,
+            onCreateCategory = viewModel::createCategory,
+            onRefresh = viewModel::refresh,
+            onSignOutClick = onSignOut,
+            bottomBar = bottomBar
+        )
+    }
+
+    composable<ProfileRoute> { backStack ->
+        val viewModel: ProfileViewModel = viewModel(
+            viewModelStoreOwner = backStack,
+            factory = factoryOf { ProfileViewModel(app.authRepository, app.applicationContext) }
+        )
+        val state by viewModel.state.collectAsStateWithLifecycle()
+
+        ProfileScreen(
+            state = state,
+            onPhoneChange = viewModel::onPhoneChange,
+            onPhotoPicked = viewModel::onPhotoPicked,
+            onImpactDetectionChange = viewModel::onImpactDetectionChange,
+            onMfaToggle = { navController.navigate(MfaEnrollRoute) },
+            onSaveClick = viewModel::saveProfile,
+            onSignOutClick = onSignOut,
+            onBackClick = { navController.popBackStack() },
+            bottomBar = bottomBar
+        )
+    }
+
+    composable<MfaEnrollRoute> { backStack ->
+        val authViewModel: AuthViewModel = viewModel(
+            viewModelStoreOwner = backStack,
+            factory = factoryOf { AuthViewModel(app.authRepository) }
+        )
+        val secretKey by authViewModel.mfaSecretKey.collectAsStateWithLifecycle()
+        val isLoading by authViewModel.mfaLoading.collectAsStateWithLifecycle()
+        val error by authViewModel.mfaError.collectAsStateWithLifecycle()
+
+        LaunchedEffect(Unit) {
+            authViewModel.startMfaEnroll()
+        }
+
+        MfaEnrollScreen(
+            secretKey = secretKey,
+            isLoading = isLoading,
+            errorMessage = error,
+            onConfirmEnroll = { code ->
+                authViewModel.confirmMfaEnroll(code) {
+                    navController.popBackStack()
+                }
+            },
+            onBackClick = { navController.popBackStack() }
         )
     }
 }

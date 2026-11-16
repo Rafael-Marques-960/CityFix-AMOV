@@ -153,13 +153,11 @@ class AuthViewModel(
     fun onRegisterPasswordChange(value: String) {
         _registerState.update {
             val passErr = Validators.password(value)
-            val confirmErr = if (it.confirmPassword.isNotEmpty() && value != it.confirmPassword) {
-                R.string.error_passwords_do_not_match
-            } else null
             it.copy(
                 password = value,
+                confirmPassword = value,
                 passwordError = passErr,
-                confirmPasswordError = confirmErr,
+                confirmPasswordError = null,
                 formError = null
             )
         }
@@ -174,6 +172,38 @@ class AuthViewModel(
                 formError = null
             )
         }
+    }
+
+    private val _resetPasswordLoading = MutableStateFlow(false)
+    val resetPasswordLoading: StateFlow<Boolean> = _resetPasswordLoading.asStateFlow()
+
+    private val _resetPasswordSuccess = MutableStateFlow(false)
+    val resetPasswordSuccess: StateFlow<Boolean> = _resetPasswordSuccess.asStateFlow()
+
+    private val _resetPasswordError = MutableStateFlow<String?>(null)
+    val resetPasswordError: StateFlow<String?> = _resetPasswordError.asStateFlow()
+
+    fun resetPassword(email: String) {
+        if (email.isBlank()) return
+        viewModelScope.launch {
+            _resetPasswordLoading.value = true
+            _resetPasswordError.value = null
+            _resetPasswordSuccess.value = false
+
+            val result = authRepository.resetPasswordForEmail(email)
+            result.onSuccess {
+                _resetPasswordSuccess.value = true
+            }.onFailure { e ->
+                _resetPasswordError.value = e.localizedMessage ?: "Failed to send reset link"
+            }
+            _resetPasswordLoading.value = false
+        }
+    }
+
+    fun clearResetPasswordState() {
+        _resetPasswordLoading.value = false
+        _resetPasswordSuccess.value = false
+        _resetPasswordError.value = null
     }
 
     fun onRegisterLocationSelected(lat: Double, lng: Double) {
@@ -234,6 +264,71 @@ class AuthViewModel(
                     it.copy(isLoading = false, formError = R.string.error_register_failed)
                 }
             }
+        }
+    }
+
+    private val _mfaLoading = MutableStateFlow(false)
+    val mfaLoading: StateFlow<Boolean> = _mfaLoading.asStateFlow()
+
+    private val _mfaError = MutableStateFlow<String?>(null)
+    val mfaError: StateFlow<String?> = _mfaError.asStateFlow()
+
+    private val _mfaSecretKey = MutableStateFlow("")
+    val mfaSecretKey: StateFlow<String> = _mfaSecretKey.asStateFlow()
+
+    private var currentFactorId: String? = null
+
+    fun startMfaEnroll() {
+        viewModelScope.launch {
+            _mfaLoading.value = true
+            _mfaError.value = null
+            authRepository.enrollTotp().fold(
+                onSuccess = { factor ->
+                    currentFactorId = factor.id
+                    _mfaSecretKey.value = factor.data.secret
+                    _mfaLoading.value = false
+                },
+                onFailure = { err ->
+                    _mfaLoading.value = false
+                    _mfaError.value = err.message
+                }
+            )
+        }
+    }
+
+    fun confirmMfaEnroll(code: String, onSuccess: () -> Unit = {}) {
+        val factorId = currentFactorId ?: return
+        viewModelScope.launch {
+            _mfaLoading.value = true
+            _mfaError.value = null
+            authRepository.verifyMfaCode(factorId, code).fold(
+                onSuccess = {
+                    _mfaLoading.value = false
+                    onSuccess()
+                },
+                onFailure = { err ->
+                    _mfaLoading.value = false
+                    _mfaError.value = err.message
+                }
+            )
+        }
+    }
+
+    fun verifyMfa(code: String, onSuccess: () -> Unit = {}) {
+        val factorId = currentFactorId ?: "default"
+        viewModelScope.launch {
+            _mfaLoading.value = true
+            _mfaError.value = null
+            authRepository.verifyMfaCode(factorId, code).fold(
+                onSuccess = {
+                    _mfaLoading.value = false
+                    onSuccess()
+                },
+                onFailure = { err ->
+                    _mfaLoading.value = false
+                    _mfaError.value = err.message
+                }
+            )
         }
     }
 }

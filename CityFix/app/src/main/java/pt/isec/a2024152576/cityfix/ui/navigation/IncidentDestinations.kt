@@ -30,7 +30,8 @@ fun IncidentListDestination(
     onBackClick: (() -> Unit)? = null,
     onPublicClick: (() -> Unit)? = null,
     onSignOutClick: (() -> Unit)? = null,
-    onNewIncidentClick: (() -> Unit)? = null
+    onNewIncidentClick: (() -> Unit)? = null,
+    bottomBar: @Composable () -> Unit = {}
 ) {
     val viewModel: IncidentListViewModel = viewModel(
         viewModelStoreOwner = owner,
@@ -52,7 +53,8 @@ fun IncidentListDestination(
         onBackClick = onBackClick,
         onPublicClick = onPublicClick,
         onSignOutClick = onSignOutClick,
-        onNewIncidentClick = onNewIncidentClick
+        onNewIncidentClick = onNewIncidentClick,
+        bottomBar = bottomBar
     )
 }
 

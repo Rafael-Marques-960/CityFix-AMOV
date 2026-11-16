@@ -1,6 +1,10 @@
 package pt.isec.a2024152576.cityfix.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,14 +13,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.model.ProfileType
 import pt.isec.a2024152576.cityfix.ui.components.AppTextField
+import pt.isec.a2024152576.cityfix.ui.components.LocationPicker
 import pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme
 import pt.isec.a2024152576.cityfix.viewmodel.RegisterUiState
 
@@ -47,166 +65,210 @@ fun RegisterScreen(
     onPhoneChange: (String) -> Unit,
     onNifChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
-    onConfirmPasswordChange: (String) -> Unit,
+    onLocationSelected: (Double, Double) -> Unit,
+    onUseCurrentLocation: () -> Unit,
     onImpactDetectionChange: (Boolean) -> Unit,
-    onSelectLocationClick: () -> Unit,
     onSubmitClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val titleRes = if (state.profileType == ProfileType.CITIZEN) {
-        R.string.auth_citizen_registration
-    } else {
-        R.string.auth_operator_registration
-    }
-
     Scaffold(
-        modifier = modifier.imePadding(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(titleRes)) },
+                title = { Text(stringResource(R.string.register_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back)
+                        )
                     }
                 }
             )
-        }
+        },
+        modifier = modifier.imePadding()
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(24.dp)
+                .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.register_photo_label),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedButton(
+                        onClick = {},
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.height(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.register_choose_photo))
+                    }
+                }
+            }
+
             AppTextField(
                 value = state.name,
                 onValueChange = onNameChange,
                 label = R.string.auth_name,
                 error = state.nameError,
+                leadingIcon = Icons.Default.Person,
                 enabled = !state.isLoading
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             AppTextField(
                 value = state.email,
                 onValueChange = onEmailChange,
                 label = R.string.auth_email,
                 error = state.emailError,
+                leadingIcon = Icons.Default.Email,
                 keyboardType = KeyboardType.Email,
                 enabled = !state.isLoading
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             AppTextField(
                 value = state.phone,
                 onValueChange = onPhoneChange,
                 label = R.string.auth_phone,
                 error = state.phoneError,
+                leadingIcon = Icons.Default.Phone,
                 keyboardType = KeyboardType.Phone,
                 enabled = !state.isLoading
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             AppTextField(
                 value = state.nif,
                 onValueChange = onNifChange,
                 label = R.string.auth_nif,
                 error = state.nifError,
+                leadingIcon = Icons.Default.Badge,
                 keyboardType = KeyboardType.Number,
                 enabled = !state.isLoading
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             AppTextField(
                 value = state.password,
                 onValueChange = onPasswordChange,
                 label = R.string.auth_password,
                 error = state.passwordError,
-                keyboardType = KeyboardType.Password,
-                isPassword = true,
-                enabled = !state.isLoading
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            AppTextField(
-                value = state.confirmPassword,
-                onValueChange = onConfirmPasswordChange,
-                label = R.string.register_confirm_password,
-                error = state.confirmPasswordError,
+                leadingIcon = Icons.Default.Lock,
                 keyboardType = KeyboardType.Password,
                 isPassword = true,
                 enabled = !state.isLoading
             )
 
             if (state.profileType == ProfileType.CITIZEN) {
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedButton(
-                    onClick = onSelectLocationClick,
+                LocationPicker(
+                    latitude = state.latitude,
+                    longitude = state.longitude,
+                    onLocationSelected = onLocationSelected,
+                    onUseCurrentLocation = onUseCurrentLocation,
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.LocationOn, contentDescription = null)
-                    Text(
-                        text = if (state.latitude != null && state.longitude != null) {
-                            "%.4f, %.4f".format(state.latitude, state.longitude)
-                        } else {
-                            stringResource(R.string.register_location_label)
-                        }
-                    )
-                }
-
-                state.locationError?.let {
-                    Text(
-                        text = stringResource(it),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(stringResource(R.string.auth_impact_detection))
+                    Text(
+                        text = stringResource(R.string.register_impact_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
                     Switch(
                         checked = state.impactDetection,
                         onCheckedChange = onImpactDetectionChange,
                         enabled = !state.isLoading
                     )
                 }
+
+                Text(
+                    text = stringResource(R.string.register_citizen_pending_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.register_operator_active_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
-            state.formError?.let {
-                Spacer(modifier = Modifier.height(12.dp))
+            if (state.formError != null) {
                 Text(
-                    text = stringResource(it),
+                    text = stringResource(state.formError),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
             Button(
                 onClick = onSubmitClick,
-                enabled = state.isValid && !state.isLoading,
-                modifier = Modifier.fillMaxWidth()
+                enabled = !state.isLoading,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
             ) {
                 if (state.isLoading) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary)
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 } else {
-                    Text(stringResource(R.string.auth_sign_up))
+                    Text(text = stringResource(R.string.register_create_account))
                 }
             }
         }
@@ -215,18 +277,18 @@ fun RegisterScreen(
 
 @Preview(showBackground = true)
 @Composable
-private fun RegisterScreenPreview() {
+private fun RegisterCitizenPreview() {
     CityFixTheme {
         RegisterScreen(
-            state = RegisterUiState(),
+            state = RegisterUiState(profileType = ProfileType.CITIZEN),
             onNameChange = {},
             onEmailChange = {},
             onPhoneChange = {},
             onNifChange = {},
             onPasswordChange = {},
-            onConfirmPasswordChange = {},
+            onLocationSelected = { _, _ -> },
+            onUseCurrentLocation = {},
             onImpactDetectionChange = {},
-            onSelectLocationClick = {},
             onSubmitClick = {},
             onBackClick = {}
         )

@@ -1,6 +1,7 @@
 package pt.isec.a2024152576.cityfix.ui.navigation
 
 import android.widget.Toast
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -14,15 +15,26 @@ import pt.isec.a2024152576.cityfix.CityFixApp
 import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.model.IncidentFilter
 import pt.isec.a2024152576.cityfix.model.IncidentView
+import pt.isec.a2024152576.cityfix.ui.components.CitizenBottomBar
+import pt.isec.a2024152576.cityfix.ui.screens.DashboardScreen
 import pt.isec.a2024152576.cityfix.ui.screens.IncidentFormScreen
+import pt.isec.a2024152576.cityfix.ui.screens.MfaEnrollScreen
+import pt.isec.a2024152576.cityfix.ui.screens.ProfileScreen
 import pt.isec.a2024152576.cityfix.utils.factoryOf
+import pt.isec.a2024152576.cityfix.viewmodel.AuthViewModel
+import pt.isec.a2024152576.cityfix.viewmodel.DashboardViewModel
 import pt.isec.a2024152576.cityfix.viewmodel.IncidentFormViewModel
+import pt.isec.a2024152576.cityfix.viewmodel.ProfileViewModel
 
 fun NavGraphBuilder.citizenGraph(
     app: CityFixApp,
     navController: NavController,
     onSignOut: () -> Unit
 ) {
+    val bottomBar = @Composable {
+        CitizenBottomBar(navController = navController)
+    }
+
     composable<MyIncidentsRoute> { backStack ->
         IncidentListDestination(
             owner = backStack,
@@ -33,7 +45,8 @@ fun NavGraphBuilder.citizenGraph(
             onIncidentClick = { navController.navigate(IncidentDetailRoute(it)) },
             onPublicClick = { navController.navigate(PublicIncidentsRoute) },
             onSignOutClick = onSignOut,
-            onNewIncidentClick = { navController.navigate(IncidentFormRoute()) }
+            onNewIncidentClick = { navController.navigate(IncidentFormRoute()) },
+            bottomBar = bottomBar
         )
     }
 
@@ -45,6 +58,70 @@ fun NavGraphBuilder.citizenGraph(
             incidentId = route.incidentId,
             view = IncidentView.CITIZEN,
             onBackClick = { navController.navigateUp() }
+        )
+    }
+
+    composable<ProfileRoute> { backStack ->
+        val viewModel: ProfileViewModel = viewModel(
+            viewModelStoreOwner = backStack,
+            factory = factoryOf {
+                ProfileViewModel(app.authRepository, app.applicationContext)
+            }
+        )
+        val state by viewModel.state.collectAsStateWithLifecycle()
+
+        ProfileScreen(
+            state = state,
+            onPhoneChange = viewModel::onPhoneChange,
+            onPhotoPicked = viewModel::onPhotoPicked,
+            onImpactDetectionChange = viewModel::onImpactDetectionChange,
+            onMfaToggle = { navController.navigate(MfaEnrollRoute) },
+            onSaveClick = viewModel::saveProfile,
+            onSignOutClick = onSignOut,
+            onBackClick = { navController.popBackStack() },
+            bottomBar = bottomBar
+        )
+    }
+
+    composable<DashboardRoute> { backStack ->
+        val viewModel: DashboardViewModel = viewModel(
+            viewModelStoreOwner = backStack,
+            factory = factoryOf { DashboardViewModel(app.incidentRepository) }
+        )
+        val state by viewModel.state.collectAsStateWithLifecycle()
+
+        DashboardScreen(
+            state = state,
+            isAnonymous = false,
+            onRefresh = viewModel::refresh,
+            onSignOutClick = onSignOut,
+            bottomBar = bottomBar
+        )
+    }
+
+    composable<MfaEnrollRoute> { backStack ->
+        val authViewModel: AuthViewModel = viewModel(
+            viewModelStoreOwner = backStack,
+            factory = factoryOf { AuthViewModel(app.authRepository) }
+        )
+        val secretKey by authViewModel.mfaSecretKey.collectAsStateWithLifecycle()
+        val isLoading by authViewModel.mfaLoading.collectAsStateWithLifecycle()
+        val error by authViewModel.mfaError.collectAsStateWithLifecycle()
+
+        LaunchedEffect(Unit) {
+            authViewModel.startMfaEnroll()
+        }
+
+        MfaEnrollScreen(
+            secretKey = secretKey,
+            isLoading = isLoading,
+            errorMessage = error,
+            onConfirmEnroll = { code ->
+                authViewModel.confirmMfaEnroll(code) {
+                    navController.popBackStack()
+                }
+            },
+            onBackClick = { navController.popBackStack() }
         )
     }
 

@@ -10,6 +10,7 @@ import pt.isec.a2024152576.cityfix.model.ProfileType
 @Serializable data object MfaChallengeRoute
 
 @Serializable data object DashboardRoute
+@Serializable data class AnonymousOutside10kmRoute(val distanceKm: Float)
 @Serializable data object PublicIncidentsRoute
 @Serializable data class PublicIncidentDetailRoute(val incidentId: Long)
 

@@ -158,6 +158,27 @@ class IncidentRepository(private val supabase: SupabaseClient) {
         }
     }
 
+    suspend fun allIncidentsEntities(): Result<List<Incident>> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("incidents")
+                .select(Columns.raw(INCIDENT_COLUMNS)) {
+                    order("created_at", Order.DESCENDING)
+                }
+                .decodeList<Incident>()
+        }
+    }
+
+    suspend fun updateStatus(id: Long, status: pt.isec.a2024152576.cityfix.model.IncidentStatus): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("incidents").update(
+                mapOf("status" to status.name)
+            ) {
+                filter { eq("id", id) }
+            }
+            Unit
+        }
+    }
+
     companion object {
         private const val MEDIA_COLUMNS = "id, media_type, url, thumb_url, proof"
         private const val INCIDENT_COLUMNS =
