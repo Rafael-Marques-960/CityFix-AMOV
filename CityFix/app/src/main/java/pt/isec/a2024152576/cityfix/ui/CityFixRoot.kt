@@ -16,6 +16,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import pt.isec.a2024152576.cityfix.CityFixApp
+import pt.isec.a2024152576.cityfix.ui.components.AnonymousBottomBar
 import pt.isec.a2024152576.cityfix.ui.navigation.AnonymousOutside10kmRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.CitizensRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.DashboardRoute
@@ -99,7 +100,10 @@ fun CityFixRoot(app: CityFixApp) {
                         }
                     }
                 )
-                publicIncidentsGraph(app = app, navController = navController)
+                val anonBottomBar = @Composable {
+                    AnonymousBottomBar(navController = navController)
+                }
+                publicIncidentsGraph(app = app, navController = navController, bottomBar = anonBottomBar)
             }
         }
     }

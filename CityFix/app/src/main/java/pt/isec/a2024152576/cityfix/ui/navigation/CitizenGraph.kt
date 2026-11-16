@@ -125,7 +125,12 @@ fun NavGraphBuilder.citizenGraph(
         )
     }
 
-    publicIncidentsGraph(app, navController)
+    publicIncidentsGraph(
+        app = app,
+        navController = navController,
+        onSignOut = onSignOut,
+        bottomBar = bottomBar
+    )
 
     composable<IncidentFormRoute> { backStack ->
         val viewModel: IncidentFormViewModel = viewModel(
@@ -176,7 +181,8 @@ fun NavGraphBuilder.citizenGraph(
 fun NavGraphBuilder.publicIncidentsGraph(
     app: CityFixApp,
     navController: NavController,
-    onSignOut: (() -> Unit)? = null
+    onSignOut: (() -> Unit)? = null,
+    bottomBar: @Composable () -> Unit = {}
 ) {
     composable<PublicIncidentsRoute> { backStack ->
         IncidentListDestination(
@@ -184,11 +190,11 @@ fun NavGraphBuilder.publicIncidentsGraph(
             title = R.string.public_incidents,
             filters = IncidentFilter.public,
             load = app.incidentRepository::publicIncidents,
+            changes = app.incidentRepository.incidentChanges(),
             onIncidentClick = { navController.navigate(PublicIncidentDetailRoute(it)) },
-            onBackClick = if (navController.previousBackStackEntry != null) {
-                { navController.navigateUp() }
-            } else null,
-            onSignOutClick = onSignOut
+            onBackClick = null,
+            onSignOutClick = onSignOut,
+            bottomBar = bottomBar
         )
     }
 
