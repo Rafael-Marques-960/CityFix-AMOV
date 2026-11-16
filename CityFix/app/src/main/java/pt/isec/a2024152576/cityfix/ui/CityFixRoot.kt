@@ -1,41 +1,71 @@
 package pt.isec.a2024152576.cityfix.ui
 
+import android.Manifest
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import pt.isec.a2024152576.cityfix.CityFixApp
+import pt.isec.a2024152576.cityfix.MainActivity
+import pt.isec.a2024152576.cityfix.R
+import pt.isec.a2024152576.cityfix.services.ImpactDetector
 import pt.isec.a2024152576.cityfix.ui.components.AnonymousBottomBar
 import pt.isec.a2024152576.cityfix.ui.navigation.AnonymousOutside10kmRoute
-import pt.isec.a2024152576.cityfix.ui.navigation.CitizensRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.DashboardRoute
+import pt.isec.a2024152576.cityfix.ui.navigation.IncidentFormRoute
+import pt.isec.a2024152576.cityfix.ui.navigation.LoginRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.MyIncidentsRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.OperatorIncidentsRoute
-import pt.isec.a2024152576.cityfix.ui.navigation.LoginRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.authGraph
 import pt.isec.a2024152576.cityfix.ui.navigation.citizenGraph
 import pt.isec.a2024152576.cityfix.ui.navigation.operatorGraph
 import pt.isec.a2024152576.cityfix.ui.navigation.publicIncidentsGraph
-import pt.isec.a2024152576.cityfix.ui.navigation.PublicIncidentsRoute
 import pt.isec.a2024152576.cityfix.utils.GeoUtils
+import pt.isec.a2024152576.cityfix.utils.NotificationHelper
 import pt.isec.a2024152576.cityfix.utils.factoryOf
 import pt.isec.a2024152576.cityfix.viewmodel.AuthViewModel
 import pt.isec.a2024152576.cityfix.viewmodel.SessionState
 import pt.isec.a2024152576.cityfix.viewmodel.SessionViewModel
 
 @Composable
-fun CityFixRoot(app: CityFixApp) {
+fun CityFixRoot(app: CityFixApp, openImpactForm: Boolean, onImpactFormOpened: () -> Unit) {
     val sessionViewModel: SessionViewModel = viewModel(
         factory = factoryOf { SessionViewModel(app.authRepository) }
     )
@@ -60,6 +90,100 @@ fun CityFixRoot(app: CityFixApp) {
         }
         is SessionState.Citizen -> {
             val citizenNavController = rememberNavController()
+            val context = LocalContext.current
+            val lifecycleOwner = LocalLifecycleOwner.current
+            var showImpactDialog by rememberSaveable { mutableStateOf(false) }
+
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { }
+
+            LaunchedEffect(state.profile.impactDetection) {
+                if (state.profile.impactDetection && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+
+            if (state.profile.impactDetection) {
+                val detector = remember {
+                    ImpactDetector(context) {
+                        showImpactDialog = true
+                        val intent = Intent(context, MainActivity::class.java).apply {
+                            putExtra("openImpactForm", true)
+                            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        }
+                        val pendingIntent = PendingIntent.getActivity(
+                            context,
+                            0,
+                            intent,
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                        )
+                        NotificationHelper.notify(
+                            context,
+                            NotificationHelper.CHANNEL_IMPACT,
+                            1,
+                            context.getString(R.string.impact_title),
+                            context.getString(R.string.impact_text),
+                            pendingIntent
+                        )
+                    }
+                }
+
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) detector.start()
+                        if (event == Lifecycle.Event.ON_PAUSE) detector.stop()
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                        detector.stop()
+                    }
+                }
+            }
+
+            LaunchedEffect(openImpactForm) {
+                if (openImpactForm) {
+                    citizenNavController.navigate(IncidentFormRoute(prefillPavement = true))
+                    onImpactFormOpened()
+                }
+            }
+
+            if (showImpactDialog) {
+                AlertDialog(
+                    onDismissRequest = { showImpactDialog = false },
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(MaterialTheme.colorScheme.errorContainer, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    },
+                    title = { Text(stringResource(R.string.impact_title)) },
+                    text = { Text(stringResource(R.string.impact_text)) },
+                    dismissButton = {
+                        TextButton(onClick = { showImpactDialog = false }) {
+                            Text(stringResource(R.string.impact_dismiss))
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            showImpactDialog = false
+                            citizenNavController.navigate(IncidentFormRoute(prefillPavement = true))
+                        }) {
+                            Text(stringResource(R.string.impact_report))
+                        }
+                    }
+                )
+            }
+
             NavHost(
                 navController = citizenNavController,
                 startDestination = MyIncidentsRoute
