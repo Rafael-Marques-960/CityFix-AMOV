@@ -13,6 +13,7 @@ import pt.isec.a2024152576.cityfix.data.IncidentRepository
 import pt.isec.a2024152576.cityfix.data.LocationRepository
 import pt.isec.a2024152576.cityfix.data.MediaRepository
 import pt.isec.a2024152576.cityfix.data.UploadQueue
+import pt.isec.a2024152576.cityfix.utils.NotificationHelper
 import java.io.File
 
 class CityFixApp : Application() {
@@ -34,6 +35,7 @@ class CityFixApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        NotificationHelper.createChannels(this)
         Configuration.getInstance().apply {
             userAgentValue = packageName
             osmdroidBasePath = File(cacheDir, "osmdroid")

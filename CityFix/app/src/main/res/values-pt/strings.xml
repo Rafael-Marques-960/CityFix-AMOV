@@ -195,4 +195,9 @@
     <string name="stat_active_sub">de todas as ocorrências continuam abertas</string>
     <string name="active_tickets_nearby">Ocorrências ativas por perto</string>
     <string name="public_tickets_title">Ocorrências públicas</string>
+    <string name="notif_channel_closure_name">Lembretes de Fecho de Ocorrências</string>
+    <string name="notif_channel_closure_desc">Alertas antes do encerramento definitivo de ocorrências resolvidas</string>
+    <string name="notif_closure_reminder_title">A ocorrência #%1$d será encerrada em 24 horas</string>
+    <string name="notif_closure_reminder_text">O problema \"%1$s\" será arquivado automaticamente amanhã. Pode reabri-lo na aplicação se a reparação não estiver concluída.</string>
+    <string name="closure_auto_note">Fecho automático após 5 dias sem contestação.</string>
 </resources>

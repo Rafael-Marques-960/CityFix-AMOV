@@ -197,4 +197,9 @@
     <string name="stat_active_sub">of all tickets are still open</string>
     <string name="active_tickets_nearby">Active tickets nearby</string>
     <string name="public_tickets_title">Public tickets</string>
+    <string name="notif_channel_closure_name">Incident Closure Reminders</string>
+    <string name="notif_channel_closure_desc">Alerts when a resolved ticket is about to be permanently closed</string>
+    <string name="notif_closure_reminder_title">Ticket #%1$d will close in 24 hours</string>
+    <string name="notif_closure_reminder_text">The issue \"%1$s\" will be closed automatically tomorrow. Reopen it in the app if it is not resolved.</string>
+    <string name="closure_auto_note">Automatic closure after 5 days without contestation.</string>
 </resources>
