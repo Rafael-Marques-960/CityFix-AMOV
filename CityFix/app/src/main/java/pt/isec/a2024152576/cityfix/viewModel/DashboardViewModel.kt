@@ -16,6 +16,7 @@ data class DashboardUiState(
     val activeTicketsCount: Int = 0,
     val activeTicketsPercent: Int = 0,
     val avgRepairTime: String = "—",
+    val nearbyMarkers: List<Pair<Double, Double>> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null
 )
@@ -34,6 +35,7 @@ class DashboardViewModel(
     fun refresh() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
+            val nearby = incidentRepository.publicIncidents().getOrDefault(emptyList()).map { it.latitude to it.longitude }
             incidentRepository.allIncidentsEntities().fold(
                 onSuccess = { list ->
                     val total = list.size
@@ -65,12 +67,13 @@ class DashboardViewModel(
                             activeTicketsCount = active,
                             activeTicketsPercent = percent,
                             avgRepairTime = avgString,
+                            nearbyMarkers = nearby,
                             isLoading = false
                         )
                     }
                 },
                 onFailure = { err ->
-                    _state.update { it.copy(isLoading = false, error = err.message) }
+                    _state.update { it.copy(nearbyMarkers = nearby, isLoading = false, error = err.message) }
                 }
             )
         }

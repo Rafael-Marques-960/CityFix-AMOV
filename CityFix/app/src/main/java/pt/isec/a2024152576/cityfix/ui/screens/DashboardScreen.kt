@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,17 +36,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.ui.components.OsmMap
+import pt.isec.a2024152576.cityfix.ui.components.ReadOnlyFullScreenMap
+import pt.isec.a2024152576.cityfix.ui.components.ZOOM_CITY
 import pt.isec.a2024152576.cityfix.utils.GeoUtils
 import pt.isec.a2024152576.cityfix.viewmodel.DashboardUiState
 
@@ -60,6 +68,7 @@ fun DashboardScreen(
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var mapExpanded by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -126,11 +135,7 @@ fun DashboardScreen(
                             .fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.active_tickets_nearby),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                        DashboardMapHeader(onExpand = { mapExpanded = true })
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -141,6 +146,9 @@ fun DashboardScreen(
                             OsmMap(
                                 latitude = GeoUtils.CENTER_LAT,
                                 longitude = GeoUtils.CENTER_LNG,
+                                zoom = ZOOM_CITY,
+                                showMarker = state.nearbyMarkers.isEmpty(),
+                                markers = state.nearbyMarkers,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -193,11 +201,7 @@ fun DashboardScreen(
 
                     Spacer(Modifier.height(4.dp))
 
-                    Text(
-                        text = stringResource(R.string.active_tickets_nearby),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    DashboardMapHeader(onExpand = { mapExpanded = true })
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -209,12 +213,51 @@ fun DashboardScreen(
                         OsmMap(
                             latitude = GeoUtils.CENTER_LAT,
                             longitude = GeoUtils.CENTER_LNG,
+                            zoom = ZOOM_CITY,
+                            showMarker = state.nearbyMarkers.isEmpty(),
+                            markers = state.nearbyMarkers,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
 
                     Spacer(Modifier.height(16.dp))
                 }
+            }
+        }
+    }
+
+    if (mapExpanded) {
+        ReadOnlyFullScreenMap(
+            title = stringResource(R.string.active_tickets_nearby),
+            latitude = GeoUtils.CENTER_LAT,
+            longitude = GeoUtils.CENTER_LNG,
+            zoom = ZOOM_CITY,
+            showMarker = state.nearbyMarkers.isEmpty(),
+            markers = state.nearbyMarkers,
+            onClose = { mapExpanded = false }
+        )
+    }
+}
+
+@Composable
+private fun DashboardMapHeader(onExpand: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = stringResource(R.string.active_tickets_nearby),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            IconButton(onClick = onExpand, modifier = Modifier.requiredSize(48.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_expand),
+                    contentDescription = stringResource(R.string.map_expand),
+                    tint = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }
