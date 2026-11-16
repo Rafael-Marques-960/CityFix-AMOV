@@ -36,8 +36,9 @@ class SessionViewModel(
             authRepository.sessionStatus.collect { status ->
                 when (status) {
                     is SessionStatus.Authenticated -> evaluateAuthenticatedSession()
-                    is SessionStatus.NotAuthenticated, is SessionStatus.RefreshFailure -> _sessionState.value = SessionState.Anonymous
+                    is SessionStatus.NotAuthenticated -> _sessionState.value = SessionState.Anonymous
                     is SessionStatus.Initializing -> Unit
+                    is SessionStatus.RefreshFailure -> Unit
                 }
             }
         }

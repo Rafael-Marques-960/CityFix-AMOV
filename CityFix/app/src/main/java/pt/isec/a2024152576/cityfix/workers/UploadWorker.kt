@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import pt.isec.a2024152576.cityfix.CityFixApp
@@ -17,25 +18,59 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val file = File(inputData.getString("file") ?: return Result.failure())
         if (!file.exists()) return Result.failure()
 
+        var current = try {
+            Json.decodeFromString<PendingIncident>(file.readText())
+        } catch (_: Exception) {
+            file.delete()
+            return Result.failure()
+        }
+
         return try {
             app.supabase.auth.awaitInitialization()
-            if (app.supabase.auth.currentUserOrNull() == null) return retry()
-
-            var pending = Json.decodeFromString<PendingIncident>(file.readText())
-            if (pending.incidentId == null) {
-                val id = app.incidentRepository.submit(pending.params).getOrElse { return retry() }
-                pending = pending.copy(incidentId = id)
-                file.writeText(Json.encodeToString(pending))
+            if (app.supabase.auth.currentUserOrNull() == null) {
+                return retryOrFail(app, file, current)
             }
-            app.mediaRepository.upload(pending.incidentId!!, pending.media).getOrElse { return retry() }
 
-            pending.media.forEach { app.mediaRepository.delete(it) }
+            if (current.incidentId == null) {
+                val id = app.incidentRepository.submit(current.params).getOrElse {
+                    return retryOrFail(app, file, current, it)
+                }
+                current = current.copy(incidentId = id)
+                file.writeText(Json.encodeToString(current))
+            }
+            app.mediaRepository.upload(current.incidentId!!, current.media).getOrElse {
+                return retryOrFail(app, file, current, it)
+            }
+
+            current.media.forEach { app.mediaRepository.delete(it) }
             file.delete()
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            retry()
+            retryOrFail(app, file, current, e)
         }
     }
 
-    private fun retry(): Result = Result.retry()
+    private fun fail(app: CityFixApp, file: File, pending: PendingIncident?): Result {
+        pending?.media?.forEach { app.mediaRepository.delete(it) }
+        file.delete()
+        return Result.failure()
+    }
+
+    private fun retryOrFail(
+        app: CityFixApp,
+        file: File,
+        pending: PendingIncident?,
+        error: Throwable? = null
+    ): Result {
+        val permanent = error?.message?.let {
+            it.contains("Only active citizens") || it.contains("Category is not active")
+        } == true
+        return if (permanent || runAttemptCount >= 3) {
+            fail(app, file, pending)
+        } else {
+            Result.retry()
+        }
+    }
 }

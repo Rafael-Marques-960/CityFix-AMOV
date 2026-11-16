@@ -31,6 +31,10 @@ class MediaRepository(
 
             if (isVideo) {
                 FileUtils.copy(context, uri, file)
+                if (file.length() > MAX_VIDEO_BYTES) {
+                    file.delete()
+                    return@withContext null
+                }
                 thumb.writeBytes(ImageUtils.videoThumbnail(file) ?: error("No video frame"))
             } else {
                 file.writeBytes(ImageUtils.scaledJpeg(context, uri, ImageUtils.FULL_SIZE, 80))
@@ -54,8 +58,8 @@ class MediaRepository(
             val rows = media.map { item ->
                 val folder = "$uid/$incidentId"
                 val name = File(item.path).name
-                bucket.upload("$folder/$name", File(item.path).readBytes()) { upsert = true }
-                bucket.upload("$folder/${item.id}_thumb.jpg", File(item.thumbPath).readBytes()) { upsert = true }
+                bucket.upload("$folder/$name", File(item.path).readBytes())
+                bucket.upload("$folder/${item.id}_thumb.jpg", File(item.thumbPath).readBytes())
                 IncidentMediaInsert(
                     incidentId = incidentId,
                     uploaderId = uid,
@@ -72,5 +76,6 @@ class MediaRepository(
 
     companion object {
         const val BUCKET = "incidents"
+        const val MAX_VIDEO_BYTES = 50L * 1024 * 1024
     }
 }
