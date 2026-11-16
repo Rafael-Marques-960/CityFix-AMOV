@@ -276,7 +276,103 @@ class AuthViewModel(
     private val _mfaSecretKey = MutableStateFlow("")
     val mfaSecretKey: StateFlow<String> = _mfaSecretKey.asStateFlow()
 
+    private val _otpEmail = MutableStateFlow("")
+    val otpEmail: StateFlow<String> = _otpEmail.asStateFlow()
+
+    private val _otpTimerSeconds = MutableStateFlow(60)
+    val otpTimerSeconds: StateFlow<Int> = _otpTimerSeconds.asStateFlow()
+
+    private val _canResendOtp = MutableStateFlow(false)
+    val canResendOtp: StateFlow<Boolean> = _canResendOtp.asStateFlow()
+
+    private val _isOtpExpired = MutableStateFlow(false)
+    val isOtpExpired: StateFlow<Boolean> = _isOtpExpired.asStateFlow()
+
     private var currentFactorId: String? = null
+    private var otpTimerJob: kotlinx.coroutines.Job? = null
+
+    fun startOtpTimer() {
+        otpTimerJob?.cancel()
+        _otpTimerSeconds.value = 60
+        _canResendOtp.value = false
+        _isOtpExpired.value = false
+        otpTimerJob = viewModelScope.launch {
+            for (sec in 59 downTo 0) {
+                kotlinx.coroutines.delay(1000)
+                _otpTimerSeconds.value = sec
+            }
+            _isOtpExpired.value = true
+            _canResendOtp.value = true
+        }
+    }
+
+    fun sendEmailOtp(email: String, onSuccess: () -> Unit = {}) {
+        val target = email.trim()
+        if (target.isBlank()) return
+        _otpEmail.value = target
+        viewModelScope.launch {
+            _mfaLoading.value = true
+            _mfaError.value = null
+            authRepository.sendEmailOtp(target).fold(
+                onSuccess = {
+                    _mfaLoading.value = false
+                    startOtpTimer()
+                    onSuccess()
+                },
+                onFailure = { err ->
+                    _mfaLoading.value = false
+                    val rawMsg = err.message.orEmpty()
+                    _mfaError.value = when {
+                        rawMsg.contains("unexpected_failure") || rawMsg.contains("Error sending magic link") ->
+                            "Falha de envio SMTP. O Resend gratuito apenas envia para o email associado à tua conta Resend."
+                        rawMsg.contains("otp_disabled") || rawMsg.contains("Signups not allowed") ->
+                            "Utilizador não registado na plataforma."
+                        else -> err.localizedMessage ?: "Erro ao enviar código por email"
+                    }
+                }
+            )
+        }
+    }
+
+    fun resendEmailOtp() {
+        val email = _otpEmail.value
+        if (email.isNotBlank()) {
+            sendEmailOtp(email)
+        }
+    }
+
+    fun verifyEmailOtp(code: String, onSuccess: () -> Unit = {}) {
+        if (_isOtpExpired.value) {
+            _mfaError.value = "Código expirado. Por favor solicite um novo código."
+            return
+        }
+        val email = _otpEmail.value
+        if (email.isBlank() || code.length != 6) return
+        viewModelScope.launch {
+            _mfaLoading.value = true
+            _mfaError.value = null
+            authRepository.verifyEmailOtp(email, code).fold(
+                onSuccess = {
+                    _mfaLoading.value = false
+                    otpTimerJob?.cancel()
+                    onSuccess()
+                },
+                onFailure = { err ->
+                    _mfaLoading.value = false
+                    _mfaError.value = err.message
+                }
+            )
+        }
+    }
+
+    fun clearOtp() {
+        otpTimerJob?.cancel()
+        _otpEmail.value = ""
+        _otpTimerSeconds.value = 60
+        _canResendOtp.value = false
+        _isOtpExpired.value = false
+        _mfaError.value = null
+    }
 
     fun startMfaEnroll() {
         viewModelScope.launch {
@@ -315,6 +411,10 @@ class AuthViewModel(
     }
 
     fun verifyMfa(code: String, onSuccess: () -> Unit = {}) {
+        if (_otpEmail.value.isNotBlank()) {
+            verifyEmailOtp(code, onSuccess)
+            return
+        }
         val factorId = currentFactorId ?: "default"
         viewModelScope.launch {
             _mfaLoading.value = true

@@ -7,7 +7,7 @@ import pt.isec.a2024152576.cityfix.model.ProfileType
 @Serializable data class RegisterRoute(val profileType: ProfileType)
 @Serializable data class ResetPasswordRoute(val email: String)
 @Serializable data object MfaEnrollRoute
-@Serializable data object MfaChallengeRoute
+@Serializable data class MfaChallengeRoute(val email: String = "")
 
 @Serializable data object DashboardRoute
 @Serializable data class AnonymousOutside10kmRoute(val distanceKm: Float)

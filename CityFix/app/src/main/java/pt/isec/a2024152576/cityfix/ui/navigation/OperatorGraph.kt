@@ -16,6 +16,7 @@ import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.ui.components.OperatorBottomBar
 import pt.isec.a2024152576.cityfix.ui.screens.CategoriesScreen
 import pt.isec.a2024152576.cityfix.ui.screens.CitizensScreen
+import pt.isec.a2024152576.cityfix.ui.screens.MfaChallengeScreen
 import pt.isec.a2024152576.cityfix.ui.screens.MfaEnrollScreen
 import pt.isec.a2024152576.cityfix.ui.screens.ProfileScreen
 import pt.isec.a2024152576.cityfix.utils.factoryOf
@@ -108,7 +109,10 @@ fun NavGraphBuilder.operatorGraph(
             onPhoneChange = viewModel::onPhoneChange,
             onPhotoPicked = viewModel::onPhotoPicked,
             onImpactDetectionChange = viewModel::onImpactDetectionChange,
-            onMfaToggle = { navController.navigate(MfaEnrollRoute) },
+            onMfaToggle = {
+                val email = app.authRepository.currentUserEmail() ?: ""
+                navController.navigate(MfaChallengeRoute(email))
+            },
             onSaveClick = viewModel::saveProfile,
             onSignOutClick = onSignOut,
             onBackClick = { navController.popBackStack() },
@@ -139,6 +143,45 @@ fun NavGraphBuilder.operatorGraph(
                 }
             },
             onBackClick = { navController.popBackStack() }
+        )
+    }
+
+    composable<MfaChallengeRoute> { backStack ->
+        val route = backStack.toRoute<MfaChallengeRoute>()
+        val authViewModel: AuthViewModel = viewModel(
+            viewModelStoreOwner = backStack,
+            factory = factoryOf { AuthViewModel(app.authRepository) }
+        )
+        val email by authViewModel.otpEmail.collectAsStateWithLifecycle()
+        val timerSeconds by authViewModel.otpTimerSeconds.collectAsStateWithLifecycle()
+        val isExpired by authViewModel.isOtpExpired.collectAsStateWithLifecycle()
+        val canResend by authViewModel.canResendOtp.collectAsStateWithLifecycle()
+        val isLoading by authViewModel.mfaLoading.collectAsStateWithLifecycle()
+        val error by authViewModel.mfaError.collectAsStateWithLifecycle()
+
+        LaunchedEffect(route.email) {
+            if (route.email.isNotBlank() && email != route.email) {
+                authViewModel.sendEmailOtp(route.email)
+            }
+        }
+
+        MfaChallengeScreen(
+            email = email.ifBlank { route.email },
+            timerSeconds = timerSeconds,
+            isExpired = isExpired,
+            canResend = canResend,
+            isLoading = isLoading,
+            errorMessage = error,
+            onVerify = { code ->
+                authViewModel.verifyEmailOtp(code) {
+                    navController.popBackStack()
+                }
+            },
+            onResend = authViewModel::resendEmailOtp,
+            onBackClick = {
+                authViewModel.clearOtp()
+                navController.popBackStack()
+            }
         )
     }
 }

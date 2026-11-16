@@ -61,6 +61,11 @@ fun NavGraphBuilder.authGraph(
             onEmailChange = authViewModel::onLoginEmailChange,
             onPasswordChange = authViewModel::onLoginPasswordChange,
             onLoginClick = authViewModel::login,
+            onLoginWithOtpClick = {
+                if (state.email.isNotBlank()) {
+                    navController.navigate(MfaChallengeRoute(state.email))
+                }
+            },
             onRegisterCitizenClick = {
                 authViewModel.initRegister(ProfileType.CITIZEN)
                 navController.navigate(RegisterRoute(ProfileType.CITIZEN))
@@ -135,15 +140,36 @@ fun NavGraphBuilder.authGraph(
         )
     }
 
-    composable<MfaChallengeRoute> {
+    composable<MfaChallengeRoute> { backStack ->
+        val route = backStack.toRoute<MfaChallengeRoute>()
+        val email by authViewModel.otpEmail.collectAsStateWithLifecycle()
+        val timerSeconds by authViewModel.otpTimerSeconds.collectAsStateWithLifecycle()
+        val isExpired by authViewModel.isOtpExpired.collectAsStateWithLifecycle()
+        val canResend by authViewModel.canResendOtp.collectAsStateWithLifecycle()
         val isLoading by authViewModel.mfaLoading.collectAsStateWithLifecycle()
         val error by authViewModel.mfaError.collectAsStateWithLifecycle()
 
+        LaunchedEffect(route.email) {
+            if (route.email.isNotBlank()) {
+                authViewModel.sendEmailOtp(route.email)
+            }
+        }
+
         MfaChallengeScreen(
+            email = email.ifBlank { route.email },
+            timerSeconds = timerSeconds,
+            isExpired = isExpired,
+            canResend = canResend,
             isLoading = isLoading,
             errorMessage = error,
-            onVerify = { code -> authViewModel.verifyMfa(code) },
-            onBackClick = { navController.popBackStack() }
+            onVerify = { code ->
+                authViewModel.verifyEmailOtp(code)
+            },
+            onResend = authViewModel::resendEmailOtp,
+            onBackClick = {
+                authViewModel.clearOtp()
+                navController.popBackStack()
+            }
         )
     }
 

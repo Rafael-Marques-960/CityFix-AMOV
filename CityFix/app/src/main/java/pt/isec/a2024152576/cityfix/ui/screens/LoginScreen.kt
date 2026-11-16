@@ -48,6 +48,7 @@ fun LoginScreen(
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onLoginClick: () -> Unit,
+    onLoginWithOtpClick: () -> Unit = {},
     onRegisterCitizenClick: () -> Unit,
     onRegisterOperatorClick: () -> Unit,
     onContinueAnonymousClick: () -> Unit,
@@ -152,6 +153,25 @@ fun LoginScreen(
                 } else {
                     Text(text = stringResource(R.string.auth_sign_in))
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onLoginWithOtpClick,
+                enabled = !state.isLoading,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Email,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(8.dp))
+                Text(text = stringResource(R.string.login_with_otp))
             }
 
             TextButton(

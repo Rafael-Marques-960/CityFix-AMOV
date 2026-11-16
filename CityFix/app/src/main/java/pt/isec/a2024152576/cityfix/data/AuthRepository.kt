@@ -1,10 +1,12 @@
 package pt.isec.a2024152576.cityfix.data
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.mfa.FactorType
 import io.github.jan.supabase.auth.mfa.MfaFactor
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.OTP
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
         get() = supabase.auth.sessionStatus
 
     fun currentUserId(): String? = supabase.auth.currentUserOrNull()?.id
+    fun currentUserEmail(): String? = supabase.auth.currentUserOrNull()?.email
 
     suspend fun isNifAvailable(profileType: ProfileType, nif: String): Boolean =
         withContext(Dispatchers.IO) {
@@ -201,6 +204,29 @@ class AuthRepository(private val supabase: SupabaseClient) {
         withContext(Dispatchers.IO) {
             runCatching {
                 supabase.auth.mfa.createChallengeAndVerify(factorId, code.trim())
+                Unit
+            }
+        }
+
+    suspend fun sendEmailOtp(email: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.auth.signInWith(OTP) {
+                    this.email = email.trim()
+                    this.createUser = false
+                }
+                Unit
+            }
+        }
+
+    suspend fun verifyEmailOtp(email: String, token: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.auth.verifyEmailOtp(
+                    type = OtpType.Email.EMAIL,
+                    email = email.trim(),
+                    token = token.trim()
+                )
                 Unit
             }
         }
