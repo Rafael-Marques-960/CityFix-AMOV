@@ -7,12 +7,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import pt.isec.a2024152576.cityfix.CityFixApp
+import pt.isec.a2024152576.cityfix.R
+import pt.isec.a2024152576.cityfix.model.IncidentFilter
+import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.ui.screens.IncidentFormScreen
-import pt.isec.a2024152576.cityfix.ui.screens.MyIncidentsScreen
 import pt.isec.a2024152576.cityfix.utils.factoryOf
 import pt.isec.a2024152576.cityfix.viewmodel.IncidentFormViewModel
-import pt.isec.a2024152576.cityfix.viewmodel.MyIncidentsViewModel
 
 fun NavGraphBuilder.citizenGraph(
     app: CityFixApp,
@@ -20,25 +22,30 @@ fun NavGraphBuilder.citizenGraph(
     onSignOut: () -> Unit
 ) {
     composable<MyIncidentsRoute> { backStack ->
-        val viewModel: MyIncidentsViewModel = viewModel(
-            viewModelStoreOwner = backStack,
-            factory = factoryOf { MyIncidentsViewModel(app.incidentRepository) }
-        )
-        val state by viewModel.state.collectAsStateWithLifecycle()
-
-        LaunchedEffect(Unit) {
-            viewModel.refresh()
-        }
-
-        MyIncidentsScreen(
-            state = state,
-            onFilterChange = viewModel::onFilterChange,
-            onRefresh = viewModel::refresh,
-            onIncidentClick = {},
-            onNewIncidentClick = { navController.navigate(IncidentFormRoute()) },
-            onSignOutClick = onSignOut
+        IncidentListDestination(
+            owner = backStack,
+            title = R.string.my_incidents,
+            filters = IncidentFilter.citizen,
+            load = app.incidentRepository::myIncidents,
+            onIncidentClick = { navController.navigate(IncidentDetailRoute(it)) },
+            onPublicClick = { navController.navigate(PublicIncidentsRoute) },
+            onSignOutClick = onSignOut,
+            onNewIncidentClick = { navController.navigate(IncidentFormRoute()) }
         )
     }
+
+    composable<IncidentDetailRoute> { backStack ->
+        val route = backStack.toRoute<IncidentDetailRoute>()
+        IncidentDetailDestination(
+            owner = backStack,
+            app = app,
+            incidentId = route.incidentId,
+            view = IncidentView.CITIZEN,
+            onBackClick = { navController.navigateUp() }
+        )
+    }
+
+    publicIncidentsGraph(app, navController)
 
     composable<IncidentFormRoute> { backStack ->
         val viewModel: IncidentFormViewModel = viewModel(
@@ -72,6 +79,37 @@ fun NavGraphBuilder.citizenGraph(
             onRetryCategories = viewModel::loadCategories,
             onMediaPicked = viewModel::onMediaPicked,
             onMediaRemoved = viewModel::onMediaRemoved,
+            onBackClick = { navController.navigateUp() }
+        )
+    }
+}
+
+fun NavGraphBuilder.publicIncidentsGraph(
+    app: CityFixApp,
+    navController: NavController,
+    onSignOut: (() -> Unit)? = null
+) {
+    composable<PublicIncidentsRoute> { backStack ->
+        IncidentListDestination(
+            owner = backStack,
+            title = R.string.public_incidents,
+            filters = IncidentFilter.public,
+            load = app.incidentRepository::publicIncidents,
+            onIncidentClick = { navController.navigate(PublicIncidentDetailRoute(it)) },
+            onBackClick = if (navController.previousBackStackEntry != null) {
+                { navController.navigateUp() }
+            } else null,
+            onSignOutClick = onSignOut
+        )
+    }
+
+    composable<PublicIncidentDetailRoute> { backStack ->
+        val route = backStack.toRoute<PublicIncidentDetailRoute>()
+        IncidentDetailDestination(
+            owner = backStack,
+            app = app,
+            incidentId = route.incidentId,
+            view = IncidentView.PUBLIC,
             onBackClick = { navController.navigateUp() }
         )
     }

@@ -16,5 +16,6 @@ data class IncidentMediaInsert(
     @SerialName("uploader_id") val uploaderId: String,
     @SerialName("media_type") val mediaType: MediaType,
     val url: String,
-    @SerialName("thumb_url") val thumbUrl: String
+    @SerialName("thumb_url") val thumbUrl: String,
+    val proof: Boolean = false
 )

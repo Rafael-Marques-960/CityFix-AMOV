@@ -18,6 +18,10 @@ import pt.isec.a2024152576.cityfix.ui.navigation.MyIncidentsRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.LoginRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.authGraph
 import pt.isec.a2024152576.cityfix.ui.navigation.citizenGraph
+import pt.isec.a2024152576.cityfix.ui.navigation.operatorGraph
+import pt.isec.a2024152576.cityfix.ui.navigation.publicIncidentsGraph
+import pt.isec.a2024152576.cityfix.ui.navigation.PublicIncidentsRoute
+import pt.isec.a2024152576.cityfix.ui.navigation.OperatorIncidentsRoute
 import pt.isec.a2024152576.cityfix.utils.factoryOf
 import pt.isec.a2024152576.cityfix.viewmodel.AuthViewModel
 import pt.isec.a2024152576.cityfix.viewmodel.SessionState
@@ -56,8 +60,12 @@ fun CityFixRoot(app: CityFixApp) {
             }
         }
         is SessionState.Operator -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(text = "Sessão iniciada como Operador: ${state.profile.name}")
+            val operatorNavController = rememberNavController()
+            NavHost(
+                navController = operatorNavController,
+                startDestination = OperatorIncidentsRoute
+            ) {
+                operatorGraph(app = app, navController = operatorNavController, onSignOut = sessionViewModel::signOut)
             }
         }
         else -> {
@@ -69,8 +77,10 @@ fun CityFixRoot(app: CityFixApp) {
                     navController = navController,
                     authViewModel = authViewModel,
                     onContinueAnonymous = {
+                        navController.navigate(PublicIncidentsRoute)
                     }
                 )
+                publicIncidentsGraph(app = app, navController = navController)
             }
         }
     }

@@ -1,0 +1,83 @@
+package pt.isec.a2024152576.cityfix.ui.navigation
+
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import pt.isec.a2024152576.cityfix.CityFixApp
+import pt.isec.a2024152576.cityfix.model.IncidentView
+import pt.isec.a2024152576.cityfix.model.IncidentFilter
+import pt.isec.a2024152576.cityfix.model.IncidentSummary
+import pt.isec.a2024152576.cityfix.ui.screens.IncidentDetailScreen
+import pt.isec.a2024152576.cityfix.ui.screens.IncidentListScreen
+import pt.isec.a2024152576.cityfix.utils.factoryOf
+import pt.isec.a2024152576.cityfix.viewmodel.IncidentDetailViewModel
+import pt.isec.a2024152576.cityfix.viewmodel.IncidentListViewModel
+
+@Composable
+fun IncidentListDestination(
+    owner: ViewModelStoreOwner,
+    @StringRes title: Int,
+    filters: List<IncidentFilter>,
+    load: suspend () -> Result<List<IncidentSummary>>,
+    onIncidentClick: (Long) -> Unit,
+    onBackClick: (() -> Unit)? = null,
+    onPublicClick: (() -> Unit)? = null,
+    onSignOutClick: (() -> Unit)? = null,
+    onNewIncidentClick: (() -> Unit)? = null
+) {
+    val viewModel: IncidentListViewModel = viewModel(
+        viewModelStoreOwner = owner,
+        factory = factoryOf { IncidentListViewModel(load) }
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.refresh()
+    }
+
+    IncidentListScreen(
+        title = title,
+        filters = filters,
+        state = state,
+        onFilterChange = viewModel::onFilterChange,
+        onRefresh = viewModel::refresh,
+        onIncidentClick = onIncidentClick,
+        onBackClick = onBackClick,
+        onPublicClick = onPublicClick,
+        onSignOutClick = onSignOutClick,
+        onNewIncidentClick = onNewIncidentClick
+    )
+}
+
+@Composable
+fun IncidentDetailDestination(
+    owner: ViewModelStoreOwner,
+    app: CityFixApp,
+    incidentId: Long,
+    view: IncidentView,
+    onBackClick: () -> Unit
+) {
+    val viewModel: IncidentDetailViewModel = viewModel(
+        viewModelStoreOwner = owner,
+        factory = factoryOf { IncidentDetailViewModel(incidentId, view, app.incidentRepository, app.mediaRepository) }
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    IncidentDetailScreen(
+        state = state,
+        onRetry = viewModel::refresh,
+        onBackClick = onBackClick,
+        onMessageChange = viewModel::onMessageChange,
+        onSendMessage = viewModel::sendMessage,
+        onOpenDialog = viewModel::openDialog,
+        onCloseDialog = viewModel::closeDialog,
+        onConfirmDialog = viewModel::confirmDialog,
+        onStartWork = viewModel::startWork,
+        onResolve = viewModel::resolve,
+        onProofPicked = viewModel::onProofPicked
+    )
+}
