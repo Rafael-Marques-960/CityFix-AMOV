@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,29 +23,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import pt.isec.a2024152576.cityfix.R
-import pt.isec.a2024152576.cityfix.model.Incident
+import pt.isec.a2024152576.cityfix.model.IncidentSummary
 import pt.isec.a2024152576.cityfix.model.IncidentStatus
-import pt.isec.a2024152576.cityfix.model.Visibility
 import pt.isec.a2024152576.cityfix.ui.color
 import pt.isec.a2024152576.cityfix.ui.label
 import pt.isec.a2024152576.cityfix.utils.TimeUtils
 
 @Composable
 fun IncidentCard(
-    incident: Incident,
+    incident: IncidentSummary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val details = listOfNotNull(
-        stringResource(incident.situation.label),
-        if (incident.visibility == Visibility.PRIVATE) stringResource(R.string.visibility_private_short) else null,
-        TimeUtils.relative(incident.createdAt)
-    ).joinToString(" · ")
+    val authors = pluralStringResource(R.plurals.authors, incident.authorCount, incident.authorCount)
+    val details = if (incident.authorPhone != null) {
+        listOfNotNull(incident.street, authors, incident.authorPhone.ifBlank { null })
+    } else {
+        listOfNotNull(
+            stringResource(incident.situation.label),
+            if (incident.isPrivate) stringResource(R.string.visibility_private_short) else null,
+            if (incident.authorCount > 1) stringResource(R.string.group_incident, authors)
+            else TimeUtils.relative(incident.createdAt)
+        )
+    }.joinToString(" · ")
 
     Surface(
         onClick = onClick,
@@ -61,7 +68,7 @@ fun IncidentCard(
             IncidentThumbnail(incident.thumbUrl)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                 Text(
-                    incident.category.name,
+                    incident.categoryName,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -71,7 +78,17 @@ fun IncidentCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                StatusBadge(incident.status)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StatusBadge(incident.status)
+                    if (incident.authorCount > 1) {
+                        Icon(
+                            Icons.Default.Group,
+                            contentDescription = stringResource(R.string.group_incident, authors),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     }

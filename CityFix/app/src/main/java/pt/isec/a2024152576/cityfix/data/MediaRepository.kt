@@ -47,7 +47,7 @@ class MediaRepository(
         File(media.thumbPath).delete()
     }
 
-    suspend fun upload(incidentId: Long, media: List<PickedMedia>): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun upload(incidentId: Long, media: List<PickedMedia>, proof: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val uid = supabase.auth.currentUserOrNull()?.id ?: error("Not signed in")
             val bucket = supabase.storage.from(BUCKET)
@@ -61,7 +61,8 @@ class MediaRepository(
                     uploaderId = uid,
                     mediaType = item.type,
                     url = bucket.publicUrl("$folder/$name"),
-                    thumbUrl = bucket.publicUrl("$folder/${item.id}_thumb.jpg")
+                    thumbUrl = bucket.publicUrl("$folder/${item.id}_thumb.jpg"),
+                    proof = proof
                 )
             }
             supabase.postgrest.from("incident_media").insert(rows)

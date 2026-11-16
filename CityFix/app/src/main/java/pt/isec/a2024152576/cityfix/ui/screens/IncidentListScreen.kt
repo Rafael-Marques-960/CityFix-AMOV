@@ -1,5 +1,6 @@
 package pt.isec.a2024152576.cityfix.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,9 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -34,46 +37,64 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pt.isec.a2024152576.cityfix.R
-import pt.isec.a2024152576.cityfix.model.CategoryName
-import pt.isec.a2024152576.cityfix.model.Incident
 import pt.isec.a2024152576.cityfix.model.IncidentFilter
 import pt.isec.a2024152576.cityfix.model.IncidentStatus
+import pt.isec.a2024152576.cityfix.model.IncidentSummary
 import pt.isec.a2024152576.cityfix.model.Situation
-import pt.isec.a2024152576.cityfix.model.Visibility
 import pt.isec.a2024152576.cityfix.ui.components.IncidentCard
 import pt.isec.a2024152576.cityfix.ui.label
 import pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme
-import pt.isec.a2024152576.cityfix.viewmodel.MyIncidentsUiState
+import pt.isec.a2024152576.cityfix.viewmodel.IncidentListUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyIncidentsScreen(
-    state: MyIncidentsUiState,
+fun IncidentListScreen(
+    @StringRes title: Int,
+    filters: List<IncidentFilter>,
+    state: IncidentListUiState,
     onFilterChange: (IncidentFilter) -> Unit,
     onRefresh: () -> Unit,
-    onIncidentClick: (Incident) -> Unit,
-    onNewIncidentClick: () -> Unit,
-    onSignOutClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onIncidentClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    onBackClick: (() -> Unit)? = null,
+    onPublicClick: (() -> Unit)? = null,
+    onSignOutClick: (() -> Unit)? = null,
+    onNewIncidentClick: (() -> Unit)? = null
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.my_incidents)) },
+                title = { Text(stringResource(title)) },
+                navigationIcon = {
+                    onBackClick?.let {
+                        IconButton(onClick = it) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        }
+                    }
+                },
                 actions = {
-                    IconButton(onClick = onSignOutClick) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = stringResource(R.string.logout))
+                    onPublicClick?.let {
+                        IconButton(onClick = it) {
+                            Icon(Icons.Default.Public, contentDescription = stringResource(R.string.public_incidents))
+                        }
+                    }
+                    onSignOutClick?.let {
+                        IconButton(onClick = it) {
+                            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = stringResource(R.string.logout))
+                        }
                     }
                 }
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onNewIncidentClick,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.incident_new)) },
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            )
+            onNewIncidentClick?.let {
+                ExtendedFloatingActionButton(
+                    onClick = it,
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.incident_new)) },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            }
         },
         modifier = modifier
     ) { padding ->
@@ -84,14 +105,14 @@ fun MyIncidentsScreen(
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
             ) {
-                IncidentFilter.entries.forEach { filter ->
+                filters.forEach { filter ->
                     val selected = state.filter == filter
                     FilterChip(
                         selected = selected,
                         onClick = { onFilterChange(filter) },
                         label = { Text(stringResource(filter.label)) },
                         leadingIcon = if (selected) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.padding(0.dp)) }
+                            { Icon(Icons.Default.Check, contentDescription = null) }
                         } else null,
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
@@ -112,7 +133,7 @@ fun MyIncidentsScreen(
                     )
                     state.visibleIncidents.isEmpty() && !state.isLoading -> CenteredMessage(
                         text = stringResource(
-                            if (state.incidents.isEmpty()) R.string.my_incidents_empty else R.string.my_incidents_filter_empty
+                            if (state.incidents.isEmpty()) R.string.incidents_empty else R.string.my_incidents_filter_empty
                         )
                     )
                     else -> LazyColumn(
@@ -121,7 +142,7 @@ fun MyIncidentsScreen(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(state.visibleIncidents, key = { it.id }) { incident ->
-                            IncidentCard(incident, onClick = { onIncidentClick(incident) })
+                            IncidentCard(incident, onClick = { onIncidentClick(incident.id) })
                         }
                     }
                 }
@@ -131,7 +152,7 @@ fun MyIncidentsScreen(
 }
 
 @Composable
-private fun CenteredMessage(text: String, action: @Composable (() -> Unit)? = null) {
+fun CenteredMessage(text: String, action: @Composable (() -> Unit)? = null) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -142,26 +163,26 @@ private fun CenteredMessage(text: String, action: @Composable (() -> Unit)? = nu
 
 @Preview(showBackground = true)
 @Composable
-private fun MyIncidentsScreenPreview() {
-    val sample = Incident(
+private fun IncidentListScreenPreview() {
+    val sample = IncidentSummary(
         id = 1,
+        categoryName = "Public roads",
         situation = Situation.DAMAGE,
-        description = "Pothole",
-        visibility = Visibility.PRIVATE,
-        latitude = 40.2096,
-        longitude = -8.4195,
         status = IncidentStatus.OPEN,
         createdAt = "2026-11-15T10:00:00Z",
-        category = CategoryName("Public roads")
+        thumbUrl = null,
+        isPrivate = true
     )
     CityFixTheme {
-        MyIncidentsScreen(
-            state = MyIncidentsUiState(incidents = listOf(sample, sample.copy(id = 2, status = IncidentStatus.RESOLVED))),
+        IncidentListScreen(
+            title = R.string.my_incidents,
+            filters = IncidentFilter.citizen,
+            state = IncidentListUiState(incidents = listOf(sample, sample.copy(id = 2, status = IncidentStatus.RESOLVED))),
             onFilterChange = {},
             onRefresh = {},
             onIncidentClick = {},
-            onNewIncidentClick = {},
-            onSignOutClick = {}
+            onSignOutClick = {},
+            onNewIncidentClick = {}
         )
     }
 }

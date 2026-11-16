@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -80,8 +81,9 @@ fun MediaSection(
 }
 
 @Composable
-private fun AddMediaTile(onMediaPicked: (Uri) -> Unit) {
+fun AddMediaTile(onMediaPicked: (Uri) -> Unit) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     var menuOpen by remember { mutableStateOf(false) }
     var captureUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var captureVideo by rememberSaveable { mutableStateOf(false) }
@@ -102,7 +104,10 @@ private fun AddMediaTile(onMediaPicked: (Uri) -> Unit) {
 
     Box {
         Surface(
-            onClick = { menuOpen = true },
+            onClick = {
+                focusManager.clearFocus()
+                menuOpen = true
+            },
             shape = TileShape,
             color = MaterialTheme.colorScheme.background,
             contentColor = MaterialTheme.colorScheme.primary,

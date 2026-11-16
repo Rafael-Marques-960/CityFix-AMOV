@@ -45,6 +45,7 @@ val IncidentFilter.label: Int
     get() = when (this) {
         IncidentFilter.ALL -> R.string.filter_all
         IncidentFilter.OPEN -> R.string.filter_open
+        IncidentFilter.INFO_REQUEST -> R.string.filter_info
         IncidentFilter.IN_PROGRESS -> R.string.filter_in_progress
         IncidentFilter.RESOLVED -> R.string.filter_resolved
     }
