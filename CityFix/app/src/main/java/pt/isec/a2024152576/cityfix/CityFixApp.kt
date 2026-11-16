@@ -12,6 +12,7 @@ import pt.isec.a2024152576.cityfix.data.CategoryRepository
 import pt.isec.a2024152576.cityfix.data.IncidentRepository
 import pt.isec.a2024152576.cityfix.data.LocationRepository
 import pt.isec.a2024152576.cityfix.data.MediaRepository
+import pt.isec.a2024152576.cityfix.data.UploadQueue
 import java.io.File
 
 class CityFixApp : Application() {
@@ -29,6 +30,7 @@ class CityFixApp : Application() {
     val incidentRepository by lazy { IncidentRepository(supabase) }
     val locationRepository by lazy { LocationRepository(this) }
     val mediaRepository by lazy { MediaRepository(this, supabase) }
+    val uploadQueue by lazy { UploadQueue(this) }
 
     override fun onCreate() {
         super.onCreate()

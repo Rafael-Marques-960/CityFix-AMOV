@@ -1,7 +1,9 @@
 package pt.isec.a2024152576.cityfix.ui.navigation
 
+import android.widget.Toast
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -27,6 +29,7 @@ fun NavGraphBuilder.citizenGraph(
             title = R.string.my_incidents,
             filters = IncidentFilter.citizen,
             load = app.incidentRepository::myIncidents,
+            changes = app.incidentRepository.incidentChanges(),
             onIncidentClick = { navController.navigate(IncidentDetailRoute(it)) },
             onPublicClick = { navController.navigate(PublicIncidentsRoute) },
             onSignOutClick = onSignOut,
@@ -55,11 +58,20 @@ fun NavGraphBuilder.citizenGraph(
                     app.categoryRepository,
                     app.incidentRepository,
                     app.locationRepository,
-                    app.mediaRepository
+                    app.mediaRepository,
+                    app.uploadQueue
                 )
             }
         )
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+
+        LaunchedEffect(state.queued) {
+            if (state.queued) {
+                Toast.makeText(context, R.string.incident_queued, Toast.LENGTH_LONG).show()
+                navController.popBackStack()
+            }
+        }
 
         LaunchedEffect(state.submittedId) {
             if (state.submittedId != null) {

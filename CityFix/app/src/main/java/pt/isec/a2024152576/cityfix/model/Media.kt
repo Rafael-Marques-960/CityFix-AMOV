@@ -3,6 +3,7 @@ package pt.isec.a2024152576.cityfix.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Serializable
 data class PickedMedia(
     val id: String,
     val type: MediaType,

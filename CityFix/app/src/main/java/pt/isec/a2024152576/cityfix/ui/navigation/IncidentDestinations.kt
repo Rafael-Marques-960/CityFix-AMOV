@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import pt.isec.a2024152576.cityfix.CityFixApp
 import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.model.IncidentFilter
@@ -23,6 +25,7 @@ fun IncidentListDestination(
     @StringRes title: Int,
     filters: List<IncidentFilter>,
     load: suspend () -> Result<List<IncidentSummary>>,
+    changes: Flow<Unit> = emptyFlow(),
     onIncidentClick: (Long) -> Unit,
     onBackClick: (() -> Unit)? = null,
     onPublicClick: (() -> Unit)? = null,
@@ -31,7 +34,7 @@ fun IncidentListDestination(
 ) {
     val viewModel: IncidentListViewModel = viewModel(
         viewModelStoreOwner = owner,
-        factory = factoryOf { IncidentListViewModel(load) }
+        factory = factoryOf { IncidentListViewModel(load, changes) }
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
 

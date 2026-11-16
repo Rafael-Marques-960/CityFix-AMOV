@@ -10,6 +10,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,7 +78,6 @@ import pt.isec.a2024152576.cityfix.utils.TimeUtils
 import pt.isec.a2024152576.cityfix.viewmodel.IncidentDetailUiState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
@@ -113,7 +122,7 @@ fun IncidentDetailScreen(
         },
         modifier = modifier
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             val incident = state.incident
             when {
                 incident != null -> IncidentDetailContent(
@@ -139,14 +148,6 @@ fun IncidentDetailScreen(
         DetailDialog.REQUEST_INFO -> TextInputDialog(
             title = R.string.dialog_request_info,
             text = R.string.dialog_request_info_text,
-            label = R.string.message,
-            confirmLabel = R.string.send_message,
-            onConfirm = onConfirmDialog,
-            onDismiss = onCloseDialog
-        )
-        DetailDialog.ANSWER -> TextInputDialog(
-            title = R.string.dialog_answer,
-            text = R.string.dialog_answer_text,
             label = R.string.message,
             confirmLabel = R.string.send_message,
             onConfirm = onConfirmDialog,
@@ -279,11 +280,6 @@ private fun IncidentDetailContent(
             Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
 
-        if (state.canAnswer) {
-            Button(onClick = { onOpenDialog(DetailDialog.ANSWER) }, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
-                ActionLabel(Icons.AutoMirrored.Filled.Reply, R.string.action_answer)
-            }
-        }
         if (state.hasMessages && state.canRequestInfo) {
             OutlinedButton(onClick = { onOpenDialog(DetailDialog.REQUEST_INFO) }, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
                 ActionLabel(Icons.AutoMirrored.Filled.Chat, R.string.action_request_info)
@@ -367,14 +363,30 @@ private fun MessageBubble(message: Message, isMine: Boolean, view: IncidentView)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageComposer(text: String, onTextChange: (String) -> Unit, onSend: () -> Unit, enabled: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.bringIntoViewRequester(bringIntoViewRequester)
+    ) {
         OutlinedTextField(
             value = text,
             onValueChange = onTextChange,
             label = { Text(stringResource(R.string.message)) },
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .onFocusChanged {
+                    if (it.isFocused) {
+                        scope.launch {
+                            delay(300)
+                            bringIntoViewRequester.bringIntoView()
+                        }
+                    }
+                }
         )
         FilledIconButton(
             onClick = onSend,

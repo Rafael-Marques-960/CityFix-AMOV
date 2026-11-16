@@ -141,11 +141,14 @@ class IncidentRepository(private val supabase: SupabaseClient) {
     fun incidentUpdates(incidentId: Long): Flow<Unit> =
         changes<PostgresAction.Update>("incidents", "id", incidentId).map { }
 
-    private inline fun <reified T : PostgresAction> changes(table: String, column: String, id: Long): Flow<T> = flow {
+    fun incidentChanges(): Flow<Unit> =
+        changes<PostgresAction>("incidents").map { }
+
+    private inline fun <reified T : PostgresAction> changes(table: String, column: String? = null, id: Long? = null): Flow<T> = flow {
         val channel = supabase.channel("$table-$id-${System.nanoTime()}")
         val updates = channel.postgresChangeFlow<T>("public") {
             this.table = table
-            filter(column, FilterOperator.EQ, id)
+            if (column != null && id != null) filter(column, FilterOperator.EQ, id)
         }
         channel.subscribe()
         try {

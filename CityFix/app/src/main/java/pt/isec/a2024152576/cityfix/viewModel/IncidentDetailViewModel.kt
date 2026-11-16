@@ -19,7 +19,7 @@ import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.model.Message
 import pt.isec.a2024152576.cityfix.utils.TimeUtils
 
-enum class DetailDialog { NONE, REQUEST_INFO, ANSWER, REOPEN }
+enum class DetailDialog { NONE, REQUEST_INFO, REOPEN }
 
 data class IncidentDetailUiState(
     val incident: IncidentDetail? = null,
@@ -119,10 +119,14 @@ class IncidentDetailViewModel(
         val text = _state.value.messageText
         if (text.isBlank()) return
         action {
-            incidentRepository.sendMessage(incidentId, text).onSuccess {
-                _state.update { it.copy(messageText = "") }
-                loadMessages()
-            }
+            val incident = _state.value.incident.takeIf { _state.value.canAnswer }
+            incidentRepository.sendMessage(incidentId, text)
+                .mapCatching { if (incident != null) changeBack(incident, text) }
+                .onSuccess {
+                    _state.update { it.copy(messageText = "") }
+                    loadMessages()
+                    if (incident != null) refresh()
+                }
         }
     }
 
@@ -131,18 +135,12 @@ class IncidentDetailViewModel(
     fun closeDialog() = _state.update { it.copy(dialog = DetailDialog.NONE) }
 
     fun confirmDialog(text: String) {
-        val incident = _state.value.incident ?: return
         val dialog = _state.value.dialog
         closeDialog()
         action {
             when (dialog) {
                 DetailDialog.REQUEST_INFO -> incidentRepository.sendMessage(incidentId, text)
                     .mapCatching { incidentRepository.changeStatus(incidentId, IncidentStatus.INFO_REQUEST, text).getOrThrow() }
-                DetailDialog.ANSWER -> incidentRepository.sendMessage(incidentId, text)
-                    .mapCatching {
-                        val back = incident.previousStatus ?: IncidentStatus.OPEN
-                        incidentRepository.changeStatus(incidentId, back, text).getOrThrow()
-                    }
                 DetailDialog.REOPEN -> incidentRepository.changeStatus(incidentId, IncidentStatus.OPEN, text)
                 DetailDialog.NONE -> Result.success(Unit)
             }.onSuccess {
@@ -150,6 +148,11 @@ class IncidentDetailViewModel(
                 refresh()
             }
         }
+    }
+
+    private suspend fun changeBack(incident: IncidentDetail, text: String) {
+        val back = incident.previousStatus ?: IncidentStatus.OPEN
+        incidentRepository.changeStatus(incidentId, back, text).getOrThrow()
     }
 
     fun startWork() = action {

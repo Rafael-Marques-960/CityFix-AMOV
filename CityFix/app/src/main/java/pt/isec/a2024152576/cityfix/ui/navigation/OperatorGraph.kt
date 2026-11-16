@@ -24,6 +24,7 @@ fun NavGraphBuilder.operatorGraph(
                     list.map { it.copy(street = app.locationRepository.street(it.latitude, it.longitude)) }
                 }
             },
+            changes = app.incidentRepository.incidentChanges(),
             onIncidentClick = { navController.navigate(IncidentDetailRoute(it)) },
             onSignOutClick = onSignOut
         )

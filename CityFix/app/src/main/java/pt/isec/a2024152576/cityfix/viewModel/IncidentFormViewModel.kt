@@ -14,7 +14,9 @@ import pt.isec.a2024152576.cityfix.data.CategoryRepository
 import pt.isec.a2024152576.cityfix.data.IncidentRepository
 import pt.isec.a2024152576.cityfix.data.LocationRepository
 import pt.isec.a2024152576.cityfix.data.MediaRepository
+import pt.isec.a2024152576.cityfix.data.UploadQueue
 import pt.isec.a2024152576.cityfix.model.Category
+import pt.isec.a2024152576.cityfix.model.PendingIncident
 import pt.isec.a2024152576.cityfix.model.PickedMedia
 import pt.isec.a2024152576.cityfix.model.Situation
 import pt.isec.a2024152576.cityfix.model.SubmitIncidentParams
@@ -33,7 +35,8 @@ data class IncidentFormUiState(
     @StringRes val descriptionError: Int? = null,
     val isLoading: Boolean = false,
     @StringRes val formError: Int? = null,
-    val submittedId: Long? = null
+    val submittedId: Long? = null,
+    val queued: Boolean = false
 ) {
     val isValid: Boolean
         get() = category != null && situation != null && description.isNotBlank() &&
@@ -44,7 +47,8 @@ class IncidentFormViewModel(
     private val categoryRepository: CategoryRepository,
     private val incidentRepository: IncidentRepository,
     private val locationRepository: LocationRepository,
-    private val mediaRepository: MediaRepository
+    private val mediaRepository: MediaRepository,
+    private val uploadQueue: UploadQueue
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(IncidentFormUiState())
@@ -102,7 +106,7 @@ class IncidentFormViewModel(
         if (!current.isValid) return
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, formError = null, submittedId = null) }
+            _state.update { it.copy(isLoading = true, formError = null, submittedId = null, queued = false) }
             val params = SubmitIncidentParams(
                 categoryId = current.category!!.id,
                 situation = current.situation!!,
@@ -111,13 +115,29 @@ class IncidentFormViewModel(
                 latitude = current.latitude!!,
                 longitude = current.longitude!!
             )
+            if (!uploadQueue.isOnline()) {
+                queue(PendingIncident(params, current.media))
+                return@launch
+            }
             val id = incidentRepository.submit(params).getOrElse {
-                _state.update { it.copy(isLoading = false, formError = R.string.error_submit_incident) }
+                if (!uploadQueue.isOnline()) {
+                    queue(PendingIncident(params, current.media))
+                } else {
+                    _state.update { it.copy(isLoading = false, formError = R.string.error_submit_incident) }
+                }
                 return@launch
             }
             mediaRepository.upload(id, current.media)
-                .onSuccess { _state.update { it.copy(isLoading = false, submittedId = id) } }
-                .onFailure { _state.update { it.copy(isLoading = false, formError = R.string.error_upload_media) } }
+                .onSuccess {
+                    current.media.forEach { mediaRepository.delete(it) }
+                    _state.update { it.copy(isLoading = false, submittedId = id) }
+                }
+                .onFailure { queue(PendingIncident(params, current.media, id)) }
         }
+    }
+
+    private fun queue(pending: PendingIncident) {
+        uploadQueue.enqueue(pending)
+        _state.update { it.copy(isLoading = false, queued = true) }
     }
 }

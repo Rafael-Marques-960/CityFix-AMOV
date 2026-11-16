@@ -37,6 +37,7 @@
     <string name="incident_new">New ticket</string>
     <string name="incident_submit">Submit ticket</string>
     <string name="incident_submitted">Ticket #%1$d submitted</string>
+    <string name="incident_queued">No connection: the ticket will be sent automatically when you are back online</string>
     <string name="field_category">Category</string>
     <string name="field_situation">Situation</string>
     <string name="field_description">Description</string>
@@ -115,13 +116,10 @@
     <string name="message_citizen">Citizen</string>
     <string name="dialog_request_info">Information request</string>
     <string name="dialog_request_info_text">The other party will be notified and can answer from the ticket.</string>
-    <string name="dialog_answer">Answer the request</string>
-    <string name="dialog_answer_text">Your answer is sent as a message and the ticket goes back to its previous status.</string>
     <string name="dialog_reopen">Reopen ticket</string>
     <string name="dialog_reopen_text">Explain why the problem is not solved. You can reopen up to 5 days after the resolution.</string>
     <string name="justification">Justification</string>
     <string name="action_request_info">Request information</string>
-    <string name="action_answer">Answer the request</string>
     <string name="action_start_work">Start work</string>
     <string name="action_resolve">Mark as resolved</string>
     <string name="action_reopen">Reopen ticket</string>
