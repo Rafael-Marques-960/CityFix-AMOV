@@ -5,14 +5,18 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import pt.isec.a2024152576.cityfix.model.Category
 
-class CategoryRepository(private val supabase: SupabaseClient) {
+class CategoryRepository(
+    private val supabase: SupabaseClient,
+    private val cache: JsonCache? = null
+) {
 
     suspend fun active(): Result<List<Category>> = withContext(Dispatchers.IO) {
-        runCatching {
+        val result = runCatching {
             supabase.postgrest.from("categories")
                 .select {
                     filter { eq("active", true) }
@@ -20,16 +24,30 @@ class CategoryRepository(private val supabase: SupabaseClient) {
                 }
                 .decodeList<Category>()
         }
+        result.onSuccess { cache?.write("categories_active", ListSerializer(Category.serializer()), it) }
+        if (result.isFailure) {
+            cache?.read("categories_active", ListSerializer(Category.serializer()))?.let {
+                return@withContext Result.success(it)
+            }
+        }
+        result
     }
 
     suspend fun all(): Result<List<Category>> = withContext(Dispatchers.IO) {
-        runCatching {
+        val result = runCatching {
             supabase.postgrest.from("categories")
                 .select {
                     order("name", Order.ASCENDING)
                 }
                 .decodeList<Category>()
         }
+        result.onSuccess { cache?.write("categories_all", ListSerializer(Category.serializer()), it) }
+        if (result.isFailure) {
+            cache?.read("categories_all", ListSerializer(Category.serializer()))?.let {
+                return@withContext Result.success(it)
+            }
+        }
+        result
     }
 
     suspend fun toggle(id: Long, active: Boolean): Result<Unit> = withContext(Dispatchers.IO) {

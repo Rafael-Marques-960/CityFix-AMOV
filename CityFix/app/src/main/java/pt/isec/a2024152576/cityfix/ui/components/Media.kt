@@ -84,7 +84,7 @@ fun MediaSection(
 fun AddMediaTile(onMediaPicked: (Uri) -> Unit) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    var menuOpen by remember { mutableStateOf(false) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
     var captureUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var captureVideo by rememberSaveable { mutableStateOf(false) }
 

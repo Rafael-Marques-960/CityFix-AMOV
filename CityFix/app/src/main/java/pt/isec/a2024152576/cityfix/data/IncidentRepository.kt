@@ -21,21 +21,35 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import pt.isec.a2024152576.cityfix.model.Category
 import pt.isec.a2024152576.cityfix.model.IncidentDetail
 import pt.isec.a2024152576.cityfix.model.IncidentMedia
 import pt.isec.a2024152576.cityfix.model.IncidentStatus
 import pt.isec.a2024152576.cityfix.model.IncidentSummary
 import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.model.Incident
+import pt.isec.a2024152576.cityfix.model.IncidentRow
+import pt.isec.a2024152576.cityfix.model.MessageRecord
 import pt.isec.a2024152576.cityfix.model.Message
 import pt.isec.a2024152576.cityfix.model.MessageInsert
+import pt.isec.a2024152576.cityfix.model.PendingIncident
 import pt.isec.a2024152576.cityfix.model.StatusUpdate
 import pt.isec.a2024152576.cityfix.model.PublicIncident
 import pt.isec.a2024152576.cityfix.model.SubmitIncidentParams
+import pt.isec.a2024152576.cityfix.model.Visibility
 import pt.isec.a2024152576.cityfix.model.toDetail
 import pt.isec.a2024152576.cityfix.model.toSummary
+import java.io.File
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
-class IncidentRepository(private val supabase: SupabaseClient) {
+class IncidentRepository(
+    private val supabase: SupabaseClient,
+    private val cache: JsonCache? = null,
+    private val pendingFolder: File? = null
+) {
 
     suspend fun submit(params: SubmitIncidentParams): Result<Long> = withContext(Dispatchers.IO) {
         runCatching {
@@ -43,8 +57,35 @@ class IncidentRepository(private val supabase: SupabaseClient) {
         }
     }
 
+    private suspend fun pendingSummaries(): List<IncidentSummary> = withContext(Dispatchers.IO) {
+        val files = pendingFolder?.listFiles()?.filter { it.extension == "json" }
+            ?.sortedByDescending { it.lastModified() }
+            ?: return@withContext emptyList()
+        val categories = cache?.read("categories_active", ListSerializer(Category.serializer()))
+            ?.associateBy { it.id }
+            ?: emptyMap()
+        files.mapIndexedNotNull { index, file ->
+            runCatching {
+                val pending = Json.decodeFromString<PendingIncident>(file.readText())
+                IncidentSummary(
+                    id = -(index + 1L),
+                    categoryName = categories[pending.params.categoryId]?.name ?: "",
+                    situation = pending.params.situation,
+                    status = IncidentStatus.OPEN,
+                    createdAt = "",
+                    thumbUrl = pending.media.firstOrNull()?.thumbPath,
+                    isPrivate = pending.params.visibility == Visibility.PRIVATE,
+                    latitude = pending.params.latitude,
+                    longitude = pending.params.longitude,
+                    isPending = true
+                )
+            }.getOrNull()
+        }
+    }
+
     suspend fun myIncidents(): Result<List<IncidentSummary>> = withContext(Dispatchers.IO) {
-        runCatching {
+        val pending = pendingSummaries()
+        val result = runCatching {
             val uid = supabase.auth.currentUserOrNull()?.id ?: error("Not signed in")
             supabase.postgrest.from("incidents")
                 .select(Columns.raw("$INCIDENT_COLUMNS, mine:incident_reports!inner(profile_id)")) {
@@ -54,10 +95,24 @@ class IncidentRepository(private val supabase: SupabaseClient) {
                 .decodeList<Incident>()
                 .map { it.toSummary() }
         }
+        result.fold(
+            onSuccess = { remote ->
+                cache?.write("my_incidents", ListSerializer(IncidentSummary.serializer()), remote)
+                Result.success(pending + remote)
+            },
+            onFailure = { error ->
+                val cached = cache?.read("my_incidents", ListSerializer(IncidentSummary.serializer()))
+                if (cached != null || pending.isNotEmpty()) {
+                    Result.success(pending + cached.orEmpty())
+                } else {
+                    Result.failure(error)
+                }
+            }
+        )
     }
 
     suspend fun allIncidents(): Result<List<IncidentSummary>> = withContext(Dispatchers.IO) {
-        runCatching {
+        val result = runCatching {
             supabase.postgrest.from("incidents")
                 .select(Columns.raw("$INCIDENT_COLUMNS, $AUTHOR_COLUMNS")) {
                     order("created_at", Order.DESCENDING)
@@ -65,10 +120,18 @@ class IncidentRepository(private val supabase: SupabaseClient) {
                 .decodeList<Incident>()
                 .map { it.toSummary() }
         }
+        result.onSuccess { cache?.write("all_incidents", ListSerializer(IncidentSummary.serializer()), it) }
+        if (result.isFailure) {
+            cache?.read("all_incidents", ListSerializer(IncidentSummary.serializer()))?.let {
+                return@withContext Result.success(it)
+            }
+        }
+        result
     }
 
     suspend fun incident(id: Long, view: IncidentView): Result<IncidentDetail> = withContext(Dispatchers.IO) {
-        runCatching {
+        val key = "incident_${view.name}_$id"
+        val result = runCatching {
             val contacts = if (view == IncidentView.OPERATOR) ", $CONTACT_COLUMNS" else ""
             supabase.postgrest.from("incidents")
                 .select(Columns.raw("$INCIDENT_COLUMNS, $HISTORY_COLUMNS$contacts")) {
@@ -77,10 +140,17 @@ class IncidentRepository(private val supabase: SupabaseClient) {
                 .decodeSingle<Incident>()
                 .toDetail(view)
         }
+        result.onSuccess { cache?.write(key, IncidentDetail.serializer(), it) }
+        if (result.isFailure) {
+            cache?.read(key, IncidentDetail.serializer())?.let {
+                return@withContext Result.success(it)
+            }
+        }
+        result
     }
 
     suspend fun publicIncidents(): Result<List<IncidentSummary>> = withContext(Dispatchers.IO) {
-        runCatching {
+        val result = runCatching {
             supabase.postgrest.from("public_incidents")
                 .select {
                     filter { isIn("status", IncidentStatus.entries.filter { it.active }.map { it.name }) }
@@ -89,10 +159,18 @@ class IncidentRepository(private val supabase: SupabaseClient) {
                 .decodeList<PublicIncident>()
                 .map { it.toSummary() }
         }
+        result.onSuccess { cache?.write("public_incidents", ListSerializer(IncidentSummary.serializer()), it) }
+        if (result.isFailure) {
+            cache?.read("public_incidents", ListSerializer(IncidentSummary.serializer()))?.let {
+                return@withContext Result.success(it)
+            }
+        }
+        result
     }
 
     suspend fun publicIncident(id: Long): Result<IncidentDetail> = withContext(Dispatchers.IO) {
-        runCatching {
+        val key = "public_incident_$id"
+        val result = runCatching {
             val incident = supabase.postgrest.from("public_incidents")
                 .select { filter { eq("id", id) } }
                 .decodeSingle<PublicIncident>()
@@ -104,12 +182,20 @@ class IncidentRepository(private val supabase: SupabaseClient) {
                 .decodeList<IncidentMedia>()
             incident.toDetail(media)
         }
+        result.onSuccess { cache?.write(key, IncidentDetail.serializer(), it) }
+        if (result.isFailure) {
+            cache?.read(key, IncidentDetail.serializer())?.let {
+                return@withContext Result.success(it)
+            }
+        }
+        result
     }
 
     fun currentUserId(): String? = supabase.auth.currentUserOrNull()?.id
 
     suspend fun messages(incidentId: Long): Result<List<Message>> = withContext(Dispatchers.IO) {
-        runCatching {
+        val key = "messages_$incidentId"
+        val result = runCatching {
             supabase.postgrest.from("incident_messages")
                 .select(Columns.raw("id, sender_id, body, created_at")) {
                     filter { eq("incident_id", incidentId) }
@@ -117,6 +203,13 @@ class IncidentRepository(private val supabase: SupabaseClient) {
                 }
                 .decodeList<Message>()
         }
+        result.onSuccess { cache?.write(key, ListSerializer(Message.serializer()), it) }
+        if (result.isFailure) {
+            cache?.read(key, ListSerializer(Message.serializer()))?.let {
+                return@withContext Result.success(it)
+            }
+        }
+        result
     }
 
     suspend fun sendMessage(incidentId: Long, body: String): Result<Unit> = withContext(Dispatchers.IO) {
@@ -145,6 +238,35 @@ class IncidentRepository(private val supabase: SupabaseClient) {
 
     fun incidentChanges(): Flow<Unit> =
         changes<PostgresAction>("incidents").map { }
+
+    fun incidentRecordUpdates(): Flow<IncidentRow> =
+        changes<PostgresAction.Update>("incidents").map { it.decodeRecord<IncidentRow>() }
+
+    fun allNewMessages(): Flow<MessageRecord> =
+        changes<PostgresAction.Insert>("incident_messages").map { it.decodeRecord<MessageRecord>() }
+
+    suspend fun incidentRows(): Result<List<IncidentRow>> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("incidents")
+                .select(Columns.raw("id, status, latitude, longitude, operator_near_at"))
+                .decodeList<IncidentRow>()
+        }
+    }
+
+    suspend fun activeIncidentRows(): Result<List<IncidentRow>> =
+        incidentRows().map { list -> list.filter { it.status.active } }
+
+    @OptIn(ExperimentalTime::class)
+    suspend fun markOperatorNear(id: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("incidents").update(
+                mapOf("operator_near_at" to Clock.System.now().toString())
+            ) {
+                filter { eq("id", id) }
+            }
+            Unit
+        }
+    }
 
     private inline fun <reified T : PostgresAction> changes(table: String, column: String? = null, id: Long? = null): Flow<T> = flow {
         val channel = supabase.channel("$table-$id-${System.nanoTime()}")

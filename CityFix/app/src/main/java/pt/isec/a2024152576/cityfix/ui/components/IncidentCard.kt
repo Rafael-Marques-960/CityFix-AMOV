@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +35,7 @@ import pt.isec.a2024152576.cityfix.model.IncidentStatus
 import pt.isec.a2024152576.cityfix.ui.color
 import pt.isec.a2024152576.cityfix.ui.label
 import pt.isec.a2024152576.cityfix.utils.TimeUtils
+import java.io.File
 
 @Composable
 fun IncidentCard(
@@ -48,13 +50,16 @@ fun IncidentCard(
         listOfNotNull(
             stringResource(incident.situation.label),
             if (incident.isPrivate) stringResource(R.string.visibility_private_short) else null,
-            if (incident.authorCount > 1) stringResource(R.string.group_incident, authors)
-            else TimeUtils.relative(incident.createdAt)
+            when {
+                incident.isPending -> stringResource(R.string.incident_pending_sync)
+                incident.authorCount > 1 -> stringResource(R.string.group_incident, authors)
+                else -> TimeUtils.relative(incident.createdAt)
+            }
         )
     }.joinToString(" · ")
 
     Surface(
-        onClick = onClick,
+        onClick = { if (!incident.isPending) onClick() },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -80,6 +85,14 @@ fun IncidentCard(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusBadge(incident.status)
+                    if (incident.isPending) {
+                        Icon(
+                            Icons.Default.Schedule,
+                            contentDescription = stringResource(R.string.incident_pending_sync),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     if (incident.authorCount > 1) {
                         Icon(
                             Icons.Default.Group,
@@ -108,7 +121,7 @@ private fun IncidentThumbnail(url: String?) {
             Icon(Icons.Default.Image, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         } else {
             AsyncImage(
-                model = url,
+                model = if (url.startsWith("/")) File(url) else url,
                 contentDescription = stringResource(R.string.media_image_description),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(72.dp)

@@ -182,11 +182,15 @@ private fun IncidentDetailContent(
     )
     val details = when (incident.view) {
         IncidentView.PUBLIC -> listOf(stringResource(incident.situation.label))
-        IncidentView.CITIZEN -> listOf(
-            stringResource(incident.situation.label),
-            visibility,
-            stringResource(R.string.incident_opened, TimeUtils.date(context, incident.createdAt))
-        )
+        IncidentView.CITIZEN -> {
+            val authors = pluralStringResource(R.plurals.authors, incident.authorCount, incident.authorCount)
+            listOfNotNull(
+                stringResource(incident.situation.label),
+                visibility,
+                if (incident.authorCount > 1) stringResource(R.string.group_incident, authors) else null,
+                stringResource(R.string.incident_opened, TimeUtils.date(context, incident.createdAt))
+            )
+        }
         IncidentView.OPERATOR -> listOf(
             stringResource(incident.situation.label),
             visibility,
