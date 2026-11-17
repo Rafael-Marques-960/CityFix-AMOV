@@ -19,8 +19,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as CityFixApp
-        openImpactForm.value = intent.getBooleanExtra("openImpactForm", false)
-        if (savedInstanceState == null) openIncidentId.value = incidentIdOf(intent)
+        if (intent.getBooleanExtra("openImpactForm", false)) {
+            intent.removeExtra("openImpactForm")
+            openImpactForm.value = true
+        }
+        if (savedInstanceState == null) {
+            openIncidentId.value = incidentIdOf(intent)
+            intent.removeExtra("incidentId")
+        }
         setContent {
             val open by openImpactForm.collectAsState()
             val incidentId by openIncidentId.collectAsState()
@@ -28,9 +34,15 @@ class MainActivity : ComponentActivity() {
                 CityFixRoot(
                     app = app,
                     openImpactForm = open,
-                    onImpactFormOpened = { openImpactForm.value = false },
+                    onImpactFormOpened = {
+                        intent.removeExtra("openImpactForm")
+                        openImpactForm.value = false
+                    },
                     openIncidentId = incidentId,
-                    onIncidentOpened = { openIncidentId.value = null }
+                    onIncidentOpened = {
+                        intent.removeExtra("incidentId")
+                        openIncidentId.value = null
+                    }
                 )
             }
         }
@@ -39,8 +51,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openImpactForm.value = intent.getBooleanExtra("openImpactForm", false)
-        openIncidentId.value = incidentIdOf(intent)
+        if (intent.getBooleanExtra("openImpactForm", false)) {
+            intent.removeExtra("openImpactForm")
+            openImpactForm.value = true
+        }
+        incidentIdOf(intent)?.let {
+            intent.removeExtra("incidentId")
+            openIncidentId.value = it
+        }
     }
 
     private fun incidentIdOf(intent: Intent): Long? {

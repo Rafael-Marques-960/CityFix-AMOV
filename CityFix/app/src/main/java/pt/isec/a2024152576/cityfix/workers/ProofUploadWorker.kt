@@ -30,20 +30,11 @@ class ProofUploadWorker(context: Context, params: WorkerParameters) : CoroutineW
                 app.mediaRepository.delete(media)
                 Result.success()
             } else {
-                retryOrFail(app, media)
+                Result.retry()
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            retryOrFail(app, media)
-        }
-    }
-
-    private fun retryOrFail(app: CityFixApp, media: PickedMedia): Result {
-        return if (runAttemptCount >= 3) {
-            app.mediaRepository.delete(media)
-            Result.failure()
-        } else {
             Result.retry()
         }
     }

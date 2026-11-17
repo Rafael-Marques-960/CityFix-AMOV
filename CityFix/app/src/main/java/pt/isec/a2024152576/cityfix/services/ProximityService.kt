@@ -11,6 +11,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,7 +31,8 @@ class ProximityService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val locationClient by lazy { LocationServices.getFusedLocationProviderClient(this) }
-    private val repository by lazy { (applicationContext as CityFixApp).incidentRepository }
+    private val app by lazy { applicationContext as CityFixApp }
+    private val repository by lazy { app.incidentRepository }
 
     @Volatile
     private var incidents: List<IncidentRow> = emptyList()
@@ -46,13 +48,19 @@ class ProximityService : Service() {
     override fun onCreate() {
         super.onCreate()
         val notification = NotificationHelper.serviceNotification(this)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NotificationHelper.SERVICE_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        } else {
-            startForeground(NotificationHelper.SERVICE_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NotificationHelper.SERVICE_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            } else {
+                startForeground(NotificationHelper.SERVICE_ID, notification)
+            }
+        } catch (_: SecurityException) {
+            stopSelf()
+            return
         }
 
         serviceScope.launch {
+            app.supabase.auth.awaitInitialization()
             loadIncidents()
             repository.incidentChanges()
                 .catch { }

@@ -88,7 +88,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val permanent = error?.message?.let {
             it.contains("Only active citizens") || it.contains("Category is not active")
         } == true
-        return if (permanent || runAttemptCount >= 3) {
+        return if (permanent) {
             fail(app, file, pending)
         } else {
             Result.retry()
