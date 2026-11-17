@@ -16,12 +16,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import pt.isec.a2024152576.cityfix.CityFixApp
 import pt.isec.a2024152576.cityfix.model.IncidentRow
 import pt.isec.a2024152576.cityfix.utils.GeoUtils
 import pt.isec.a2024152576.cityfix.utils.NotificationHelper
+import java.util.concurrent.ConcurrentHashMap
 
 class ProximityService : Service() {
 
@@ -35,11 +38,14 @@ class ProximityService : Service() {
 
     @Volatile
     private var incidents: List<IncidentRow> = emptyList()
-    private val notified = mutableSetOf<Long>()
+    @Volatile
+    private var lastLocation: Location? = null
+    private val notified = ConcurrentHashMap.newKeySet<Long>()
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             val location = result.lastLocation ?: return
+            lastLocation = location
             checkProximity(location)
         }
     }
@@ -65,7 +71,15 @@ class ProximityService : Service() {
                 stopSelf()
                 return@launch
             }
-            loadIncidents()
+            while (isActive && !loadIncidents()) {
+                delay(5000)
+            }
+            launch {
+                while (isActive) {
+                    delay(20_000)
+                    loadIncidents()
+                }
+            }
             repository.incidentChanges()
                 .catch { }
                 .collect { loadIncidents() }
@@ -82,6 +96,7 @@ class ProximityService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        serviceScope.launch { loadIncidents() }
         return START_STICKY
     }
 
@@ -93,8 +108,14 @@ class ProximityService : Service() {
         super.onDestroy()
     }
 
-    private suspend fun loadIncidents() {
-        repository.activeIncidentRows().onSuccess { incidents = it }
+    private suspend fun loadIncidents(): Boolean {
+        var loaded = false
+        repository.activeIncidentRows().onSuccess {
+            incidents = it
+            loaded = true
+            lastLocation?.let { loc -> checkProximity(loc) }
+        }
+        return loaded
     }
 
     private fun checkProximity(location: Location) {

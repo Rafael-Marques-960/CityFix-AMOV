@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -439,10 +440,11 @@ fun CityFixRoot(
 
             OperatorPermissions(onLocationGranted = { locationGranted = true })
 
-            LaunchedEffect(locationGranted) {
+            LifecycleResumeEffect(locationGranted) {
                 if (locationGranted) {
                     ContextCompat.startForegroundService(context, Intent(context, ProximityService::class.java))
                 }
+                onPauseOrDispose { }
             }
 
             LaunchedEffect(state.profile.id) {

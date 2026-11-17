@@ -300,6 +300,9 @@ class IncidentRepository(
     fun incidentRecordUpdates(): Flow<IncidentRow> =
         changes<PostgresAction.Update>("incidents").map { it.decodeRecord<IncidentRow>() }
 
+    fun incidentRecordInserts(): Flow<IncidentRow> =
+        changes<PostgresAction.Insert>("incidents").map { it.decodeRecord<IncidentRow>() }
+
     fun allNewMessages(): Flow<MessageRecord> =
         changes<PostgresAction.Insert>("incident_messages").map { it.decodeRecord<MessageRecord>() }
 
