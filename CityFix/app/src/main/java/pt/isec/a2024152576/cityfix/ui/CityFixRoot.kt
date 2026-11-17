@@ -178,7 +178,9 @@ fun CityFixRoot(
             }
 
             if (state.profile.impactDetection) {
-                val detector = remember {
+                val impactTitle = stringResource(R.string.impact_title)
+                val impactText = stringResource(R.string.impact_text)
+                val detector = remember(impactTitle, impactText) {
                     ImpactDetector(context) {
                         showImpactDialog = true
                         val intent = Intent(context, MainActivity::class.java).apply {
@@ -195,8 +197,8 @@ fun CityFixRoot(
                             context,
                             NotificationHelper.CHANNEL_IMPACT,
                             1,
-                            context.getString(R.string.impact_title),
-                            context.getString(R.string.impact_text),
+                            impactTitle,
+                            impactText,
                             pendingIntent
                         )
                     }
