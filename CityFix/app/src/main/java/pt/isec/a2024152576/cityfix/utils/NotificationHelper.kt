@@ -22,10 +22,12 @@ object NotificationHelper {
     const val CHANNEL_MESSAGES = "messages"
     const val CHANNEL_PROXIMITY = "proximity"
     const val CHANNEL_SERVICE = "service"
+    const val CHANNEL_UPLOADS = "uploads"
 
     const val STATUS_OFFSET = 100_000
     const val MESSAGE_OFFSET = 200_000
     const val PROXIMITY_OFFSET = 300_000
+    const val UPLOAD_OFFSET = 400_000
     const val SERVICE_ID = 10
 
     fun createChannels(context: Context) {
@@ -81,6 +83,14 @@ object NotificationHelper {
         )
         service.description = context.getString(R.string.proximity_channel_description)
         manager.createNotificationChannel(service)
+
+        val uploads = NotificationChannel(
+            CHANNEL_UPLOADS,
+            context.getString(R.string.sync_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        )
+        uploads.description = context.getString(R.string.sync_channel_description)
+        manager.createNotificationChannel(uploads)
     }
 
     fun showClosureReminder(context: Context, incidentId: Long, categoryName: String) {

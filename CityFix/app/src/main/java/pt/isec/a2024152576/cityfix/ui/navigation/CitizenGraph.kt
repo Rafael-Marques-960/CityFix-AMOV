@@ -1,5 +1,6 @@
 package pt.isec.a2024152576.cityfix.ui.navigation
 
+import kotlinx.coroutines.flow.merge
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +44,7 @@ fun NavGraphBuilder.citizenGraph(
             title = R.string.my_incidents,
             filters = IncidentFilter.citizen,
             load = app.incidentRepository::myIncidents,
-            changes = app.incidentRepository.incidentChanges(),
+            changes = merge(app.incidentRepository.incidentChanges(), app.uploadQueue.uploadChanges()),
             onIncidentClick = { navController.navigateIfResumed(backStack, IncidentDetailRoute(it)) },
             onPublicClick = { navController.navigateIfResumed(backStack, PublicIncidentsRoute) },
             onSignOutClick = onSignOut,
@@ -223,7 +224,8 @@ fun NavGraphBuilder.citizenGraph(
 
         LaunchedEffect(state.queued) {
             if (state.queued) {
-                Toast.makeText(context, R.string.incident_queued, Toast.LENGTH_LONG).show()
+                val message = if (state.offline) R.string.incident_queued else R.string.sync_sending
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 navController.popBackStack()
             }
         }

@@ -237,7 +237,7 @@
     <string name="location_search_hint">Pesquisar morada ou local</string>
     <string name="location_search_clear">Limpar pesquisa</string>
     <string name="incident_joined_group">Juntou-se a uma ocorrência existente neste local</string>
-    <string name="incident_pending_sync">A aguardar ligação</string>
+    <string name="incident_pending_sync">Por enviar</string>
     <string name="proximity_channel_name">Serviço de proximidade</string>
     <string name="proximity_channel_description">Mostrado enquanto a app deteta ocorrências perto de si</string>
     <string name="proximity_service_title">Alertas de proximidade ativos</string>
@@ -258,4 +258,13 @@
     <string name="perm_continue">Continuar</string>
     <string name="perm_open_settings">Abrir definições</string>
     <string name="perm_not_now">Agora não</string>
+    <string name="sync_sending">A enviar a ocorrência…</string>
+    <string name="sync_channel_name">Envios</string>
+    <string name="sync_channel_description">Resultado do envio de ocorrências</string>
+    <string name="sync_sent_title">Ocorrência #%1$d enviada</string>
+    <string name="sync_sent_text">A sua ocorrência foi enviada com sucesso</string>
+    <string name="sync_failed_title">Não foi possível enviar a ocorrência</string>
+    <string name="sync_failed_text">Não foi possível enviar a ocorrência. Tente novamente.</string>
+    <string name="incident_duplicate_title">Já existe uma ocorrência igual aqui</string>
+    <string name="incident_duplicate_text">Há uma ocorrência #%1$d com a mesma categoria e situação a menos de 10 m. Ao submeter, a sua participação junta-se a ela como ocorrência de grupo.</string>
 </resources>

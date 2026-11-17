@@ -8,7 +8,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import pt.isec.a2024152576.cityfix.CityFixApp
+import pt.isec.a2024152576.cityfix.R
+import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.model.PendingIncident
+import pt.isec.a2024152576.cityfix.utils.NotificationHelper
 import java.io.File
 
 class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -44,6 +47,16 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
             current.media.forEach { app.mediaRepository.delete(it) }
             file.delete()
+            val id = current.incidentId!!
+            val authors = app.incidentRepository.incident(id, IncidentView.CITIZEN).getOrNull()?.authorCount ?: 1
+            NotificationHelper.notify(
+                app,
+                NotificationHelper.CHANNEL_UPLOADS,
+                id.toInt() + NotificationHelper.UPLOAD_OFFSET,
+                app.getString(R.string.sync_sent_title, id),
+                app.getString(if (authors > 1) R.string.incident_joined_group else R.string.sync_sent_text),
+                NotificationHelper.incidentIntent(app, id)
+            )
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -55,6 +68,14 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     private fun fail(app: CityFixApp, file: File, pending: PendingIncident?): Result {
         pending?.media?.forEach { app.mediaRepository.delete(it) }
         file.delete()
+        NotificationHelper.notify(
+            app,
+            NotificationHelper.CHANNEL_UPLOADS,
+            file.name.hashCode(),
+            app.getString(R.string.sync_failed_title),
+            app.getString(R.string.sync_failed_text),
+            null
+        )
         return Result.failure()
     }
 

@@ -1,5 +1,7 @@
 package pt.isec.a2024152576.cityfix.data
 
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
@@ -24,6 +26,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import pt.isec.a2024152576.cityfix.model.Category
+import pt.isec.a2024152576.cityfix.model.FindDuplicateParams
 import pt.isec.a2024152576.cityfix.model.IncidentDetail
 import pt.isec.a2024152576.cityfix.model.IncidentMedia
 import pt.isec.a2024152576.cityfix.model.IncidentStatus
@@ -37,6 +40,7 @@ import pt.isec.a2024152576.cityfix.model.MessageInsert
 import pt.isec.a2024152576.cityfix.model.PendingIncident
 import pt.isec.a2024152576.cityfix.model.StatusUpdate
 import pt.isec.a2024152576.cityfix.model.PublicIncident
+import pt.isec.a2024152576.cityfix.model.Situation
 import pt.isec.a2024152576.cityfix.model.SubmitIncidentParams
 import pt.isec.a2024152576.cityfix.model.Visibility
 import pt.isec.a2024152576.cityfix.model.toDetail
@@ -56,6 +60,14 @@ class IncidentRepository(
             supabase.postgrest.rpc("submit_incident", params).decodeAs<Long>()
         }
     }
+
+    suspend fun findDuplicate(categoryId: Long, situation: Situation, latitude: Double, longitude: Double): Result<Long?> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.postgrest.rpc("find_duplicate", FindDuplicateParams(categoryId, situation, latitude, longitude))
+                    .data.trim().toLongOrNull()
+            }
+        }
 
     private suspend fun pendingSummaries(): List<IncidentSummary> = withContext(Dispatchers.IO) {
         val files = pendingFolder?.listFiles()?.filter { it.extension == "json" }
@@ -219,6 +231,14 @@ class IncidentRepository(
             Unit
         }
     }
+
+    suspend fun startWorkPending(incidentId: Long): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.postgrest.rpc("start_work_pending", buildJsonObject { put("p_incident", incidentId) })
+                Unit
+            }
+        }
 
     suspend fun changeStatus(incidentId: Long, status: IncidentStatus, note: String? = null): Result<Unit> =
         withContext(Dispatchers.IO) {

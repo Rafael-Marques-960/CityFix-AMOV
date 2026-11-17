@@ -2,17 +2,20 @@ package pt.isec.a2024152576.cityfix.viewmodel
 
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.work.WorkInfo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.data.IncidentRepository
 import pt.isec.a2024152576.cityfix.data.MediaRepository
+import pt.isec.a2024152576.cityfix.data.UploadQueue
 import pt.isec.a2024152576.cityfix.model.IncidentDetail
 import pt.isec.a2024152576.cityfix.model.IncidentStatus
 import pt.isec.a2024152576.cityfix.model.IncidentView
@@ -29,6 +32,7 @@ data class IncidentDetailUiState(
     val dialog: DetailDialog = DetailDialog.NONE,
     val isLoading: Boolean = true,
     val isBusy: Boolean = false,
+    val isUploadingProof: Boolean = false,
     @StringRes val error: Int? = null,
     @StringRes val actionError: Int? = null
 ) {
@@ -52,13 +56,17 @@ data class IncidentDetailUiState(
                 incident?.history?.lastOrNull { it.status == IncidentStatus.INFO_REQUEST }?.changedBy != userId
 
     val canStartWork: Boolean
-        get() = isOperator && status == IncidentStatus.OPEN
+        get() = isOperator && (status == IncidentStatus.OPEN ||
+                (status == IncidentStatus.INFO_REQUEST && incident?.previousStatus == IncidentStatus.OPEN))
 
     val canAddProof: Boolean
         get() = isOperator && status == IncidentStatus.IN_RESOLUTION
 
+    val isWorking: Boolean
+        get() = isBusy || isUploadingProof
+
     val canResolve: Boolean
-        get() = canAddProof && incident?.media?.any { it.proof } == true
+        get() = canAddProof && !isUploadingProof && incident?.media?.any { it.proof } == true
 
     val canReopen: Boolean
         get() {
@@ -72,7 +80,8 @@ class IncidentDetailViewModel(
     private val incidentId: Long,
     private val view: IncidentView,
     private val incidentRepository: IncidentRepository,
-    private val mediaRepository: MediaRepository
+    private val mediaRepository: MediaRepository,
+    private val uploadQueue: UploadQueue
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(IncidentDetailUiState(userId = incidentRepository.currentUserId()))
@@ -156,18 +165,37 @@ class IncidentDetailViewModel(
     }
 
     fun startWork() = action {
-        incidentRepository.changeStatus(incidentId, IncidentStatus.IN_RESOLUTION).onSuccess { refresh() }
+        val result = if (_state.value.incident?.status == IncidentStatus.INFO_REQUEST) {
+            incidentRepository.startWorkPending(incidentId)
+        } else {
+            incidentRepository.changeStatus(incidentId, IncidentStatus.IN_RESOLUTION)
+        }
+        result.onSuccess { refresh() }
     }
 
     fun resolve() = action {
         incidentRepository.changeStatus(incidentId, IncidentStatus.RESOLVED).onSuccess { refresh() }
     }
 
-    fun onProofPicked(uri: Uri) = action {
-        val media = mediaRepository.prepare(uri) ?: return@action Result.failure(IllegalStateException())
-        mediaRepository.upload(incidentId, listOf(media), proof = true)
-            .also { mediaRepository.delete(media) }
-            .onSuccess { refresh() }
+    fun onProofPicked(uri: Uri) {
+        viewModelScope.launch {
+            _state.update { it.copy(isUploadingProof = true, actionError = null) }
+            val media = mediaRepository.prepare(uri)
+            if (media == null) {
+                _state.update { it.copy(isUploadingProof = false, actionError = R.string.error_action) }
+                return@launch
+            }
+            val workId = uploadQueue.enqueueProof(incidentId, media)
+            val info = uploadQueue.proofState(workId).first {
+                it?.state == WorkInfo.State.SUCCEEDED || it?.state == WorkInfo.State.FAILED
+            }
+            if (info?.state == WorkInfo.State.SUCCEEDED) {
+                _state.update { it.copy(isUploadingProof = false) }
+                refresh()
+            } else {
+                _state.update { it.copy(isUploadingProof = false, actionError = R.string.error_action) }
+            }
+        }
     }
 
     private fun action(block: suspend () -> Result<Unit>) {
