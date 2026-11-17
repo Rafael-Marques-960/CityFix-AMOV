@@ -167,12 +167,14 @@ fun MfaChallengeScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            AppTextField(
+            OtpCodeInput(
                 value = code,
-                onValueChange = { if (it.length <= 6 && it.all { char -> char.isDigit() }) code = it },
-                label = R.string.mfa_verify,
-                keyboardType = KeyboardType.Number,
+                onValueChange = { input ->
+                    val filtered = input.filter { it.isDigit() }.take(6)
+                    code = filtered
+                },
                 enabled = !isExpired && !isLoading,
+                isError = errorMessage != null,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -227,6 +229,60 @@ fun MfaChallengeScreen(
             }
         }
     }
+}
+
+@Composable
+private fun OtpCodeInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    enabled: Boolean,
+    isError: Boolean,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.foundation.text.BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = KeyboardType.NumberPassword
+        ),
+        modifier = modifier,
+        decorationBox = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                repeat(6) { index ->
+                    val char = value.getOrNull(index)?.toString() ?: ""
+                    val isFocused = index == value.length || (index == 5 && value.length == 6)
+                    val borderColor = when {
+                        isError -> MaterialTheme.colorScheme.error
+                        isFocused && enabled -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.outlineVariant
+                    }
+                    val borderWidth = if (isFocused && enabled) 2.dp else 1.dp
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(borderWidth, borderColor),
+                        modifier = Modifier.size(width = 48.dp, height = 56.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = char,
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    )
 }
 
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
