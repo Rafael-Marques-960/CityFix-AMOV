@@ -130,3 +130,11 @@ fun AnonymousOutside10kmScreen(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun AnonymousOutside10kmPreview() {
+    pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme {
+        AnonymousOutside10kmScreen(onRetryLocation = {}, onSignInClick = {})
+    }
+}

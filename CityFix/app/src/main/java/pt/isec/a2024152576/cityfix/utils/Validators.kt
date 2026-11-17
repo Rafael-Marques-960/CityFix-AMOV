@@ -47,16 +47,6 @@ object Validators {
     fun nif(value: String): Int? {
         val trimmed = value.trim()
         if (trimmed.isEmpty()) return R.string.error_field_required
-        if (trimmed.length != 9 || !trimmed.all { it.isDigit() }) return R.string.error_invalid_nif
-        if (trimmed[0] !in "1235689") return R.string.error_invalid_nif
-
-        var sum = 0
-        for (i in 0 until 8) {
-            sum += trimmed[i].digitToInt() * (9 - i)
-        }
-        val remainder = sum % 11
-        val checkDigit = if (remainder == 0 || remainder == 1) 0 else 11 - remainder
-
-        return if (checkDigit == trimmed[8].digitToInt()) null else R.string.error_invalid_nif
+        return if (trimmed.length == 9 && trimmed.all { it.isDigit() }) null else R.string.error_invalid_nif
     }
 }

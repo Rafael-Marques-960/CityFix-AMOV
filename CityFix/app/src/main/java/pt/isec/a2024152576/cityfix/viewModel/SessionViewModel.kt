@@ -51,6 +51,12 @@ class SessionViewModel(
 
     fun evaluateAuthenticatedSession() {
         viewModelScope.launch {
+            if (authRepository.needsMfaChallenge() ||
+                (authRepository.isEmail2faEnabled() && !authRepository.email2faVerifiedInSession)
+            ) {
+                _sessionState.value = SessionState.MfaChallenge
+                return@launch
+            }
             val profile = authRepository.getCurrentProfile()
             if (profile == null) {
                 if (_sessionState.value == SessionState.Loading) {

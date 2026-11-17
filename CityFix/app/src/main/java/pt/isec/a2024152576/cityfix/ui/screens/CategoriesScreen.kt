@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,11 +59,15 @@ fun CategoriesScreen(
     onOpenCreateDialog: () -> Unit,
     onCloseCreateDialog: () -> Unit,
     onCreateCategory: (String) -> Unit,
+    onOpenEditDialog: (Category) -> Unit,
+    onCloseEditDialog: () -> Unit,
+    onRenameCategory: (Long, String) -> Unit,
     onRefresh: () -> Unit,
     onSignOutClick: () -> Unit,
     bottomBar: @Composable () -> Unit = {}
 ) {
     var categoryName by remember { mutableStateOf("") }
+    var editName by remember(state.editingCategory) { mutableStateOf(state.editingCategory?.name ?: "") }
 
     Scaffold(
         topBar = {
@@ -103,7 +108,8 @@ fun CategoriesScreen(
                 items(state.categories, key = { it.id }) { cat ->
                     CategoryItemCard(
                         category = cat,
-                        onToggle = { active -> onToggleCategory(cat.id, active) }
+                        onToggle = { active -> onToggleCategory(cat.id, active) },
+                        onEdit = { onOpenEditDialog(cat) }
                     )
                 }
             }
@@ -123,6 +129,13 @@ fun CategoriesScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        if (state.errorRes != null) {
+                            Text(
+                                text = stringResource(state.errorRes),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 },
                 confirmButton = {
@@ -144,13 +157,58 @@ fun CategoriesScreen(
                 }
             )
         }
+
+        val editing = state.editingCategory
+        if (editing != null) {
+            AlertDialog(
+                onDismissRequest = onCloseEditDialog,
+                title = { Text(stringResource(R.string.categories_edit)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = editName,
+                            onValueChange = { editName = it },
+                            label = { Text(stringResource(R.string.field_category)) },
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (state.errorRes != null) {
+                            Text(
+                                text = stringResource(state.errorRes),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { onRenameCategory(editing.id, editName) },
+                        enabled = editName.isNotBlank() && !state.isCreating
+                    ) {
+                        if (state.isCreating) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        } else {
+                            Text(stringResource(R.string.confirm))
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onCloseEditDialog) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            )
+        }
     }
 }
 
 @Composable
 private fun CategoryItemCard(
     category: Category,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
+    onEdit: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -195,10 +253,43 @@ private fun CategoryItemCard(
                 )
             }
 
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.categories_edit),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             Switch(
                 checked = category.active,
                 onCheckedChange = onToggle
             )
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun CategoriesScreenPreview() {
+    pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme {
+        CategoriesScreen(
+            state = CategoriesUiState(
+                isLoading = false,
+                categories = listOf(
+                    Category(1L, "Iluminação Pública", true),
+                    Category(2L, "Buracos na Via", false)
+                )
+            ),
+            onToggleCategory = { _, _ -> },
+            onOpenCreateDialog = {},
+            onCloseCreateDialog = {},
+            onCreateCategory = {},
+            onOpenEditDialog = {},
+            onCloseEditDialog = {},
+            onRenameCategory = { _, _ -> },
+            onRefresh = {},
+            onSignOutClick = {}
+        )
     }
 }

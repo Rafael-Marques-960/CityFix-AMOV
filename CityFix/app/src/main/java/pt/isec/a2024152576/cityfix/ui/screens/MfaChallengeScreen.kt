@@ -228,3 +228,15 @@ fun MfaChallengeScreen(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun MfaChallengePreview() {
+    pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme {
+        MfaChallengeScreen(
+            email = "teste@gmail.com",
+            onVerify = {},
+            onBackClick = {}
+        )
+    }
+}

@@ -45,6 +45,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -65,6 +66,8 @@ fun RegisterScreen(
     onPhoneChange: (String) -> Unit,
     onNifChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onPhotoSelected: (android.net.Uri, ByteArray) -> Unit,
     onLocationSelected: (Double, Double) -> Unit,
     onUseCurrentLocation: () -> Unit,
     onImpactDetectionChange: (Boolean) -> Unit,
@@ -72,6 +75,23 @@ fun RegisterScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                pt.isec.a2024152576.cityfix.utils.ImageUtils.scaledJpeg(
+                    context,
+                    uri,
+                    pt.isec.a2024152576.cityfix.utils.ImageUtils.FULL_SIZE,
+                    80
+                )
+            }.onSuccess { bytes ->
+                onPhotoSelected(uri, bytes)
+            }
+        }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -110,12 +130,23 @@ fun RegisterScreen(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp)
-                    )
+                    if (state.localPhotoUri != null) {
+                        coil3.compose.AsyncImage(
+                            model = state.localPhotoUri,
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -124,7 +155,13 @@ fun RegisterScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     OutlinedButton(
-                        onClick = {},
+                        onClick = {
+                            photoPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        },
                         shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.height(40.dp)
                     ) {
@@ -183,6 +220,17 @@ fun RegisterScreen(
                 onValueChange = onPasswordChange,
                 label = R.string.auth_password,
                 error = state.passwordError,
+                leadingIcon = Icons.Default.Lock,
+                keyboardType = KeyboardType.Password,
+                isPassword = true,
+                enabled = !state.isLoading
+            )
+
+            AppTextField(
+                value = state.confirmPassword,
+                onValueChange = onConfirmPasswordChange,
+                label = R.string.auth_confirm_password,
+                error = state.confirmPasswordError,
                 leadingIcon = Icons.Default.Lock,
                 keyboardType = KeyboardType.Password,
                 isPassword = true,
@@ -286,6 +334,8 @@ private fun RegisterCitizenPreview() {
             onPhoneChange = {},
             onNifChange = {},
             onPasswordChange = {},
+            onConfirmPasswordChange = {},
+            onPhotoSelected = { _, _ -> },
             onLocationSelected = { _, _ -> },
             onUseCurrentLocation = {},
             onImpactDetectionChange = {},

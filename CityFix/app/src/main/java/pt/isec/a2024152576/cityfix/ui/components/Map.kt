@@ -87,6 +87,12 @@ import java.util.Locale
 const val ZOOM_STREET = 17.0
 const val ZOOM_CITY = 11.5
 
+data class MapPin(
+    val latitude: Double,
+    val longitude: Double,
+    val title: String = ""
+)
+
 @Composable
 fun OsmMap(
     latitude: Double,
@@ -95,6 +101,7 @@ fun OsmMap(
     zoom: Double = ZOOM_STREET,
     showMarker: Boolean = true,
     insideScroll: Boolean = true,
+    pins: List<MapPin> = emptyList(),
     onPick: ((latitude: Double, longitude: Double) -> Unit)? = null
 ) {
     val currentOnPick by rememberUpdatedState(onPick)
@@ -143,6 +150,14 @@ fun OsmMap(
                     icon = ContextCompat.getDrawable(map.context, R.drawable.ic_map_pin)
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     setInfoWindow(null)
+                })
+            }
+            pins.forEach { pin ->
+                map.overlays.add(Marker(map).apply {
+                    this.position = GeoPoint(pin.latitude, pin.longitude)
+                    this.title = pin.title
+                    icon = ContextCompat.getDrawable(map.context, R.drawable.ic_map_pin)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 })
             }
             map.invalidate()

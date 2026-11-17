@@ -37,6 +37,8 @@ data class RegisterUiState(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val impactDetection: Boolean = false,
+    val localPhotoUri: android.net.Uri? = null,
+    val photoBytes: ByteArray? = null,
     @StringRes val nameError: Int? = null,
     @StringRes val emailError: Int? = null,
     @StringRes val phoneError: Int? = null,
@@ -153,14 +155,20 @@ class AuthViewModel(
     fun onRegisterPasswordChange(value: String) {
         _registerState.update {
             val passErr = Validators.password(value)
+            val confirmErr = if (it.confirmPassword.isNotEmpty() && it.confirmPassword != value) {
+                R.string.error_passwords_do_not_match
+            } else null
             it.copy(
                 password = value,
-                confirmPassword = value,
                 passwordError = passErr,
-                confirmPasswordError = null,
+                confirmPasswordError = confirmErr,
                 formError = null
             )
         }
+    }
+
+    fun onRegisterPhotoSelected(uri: android.net.Uri, bytes: ByteArray) {
+        _registerState.update { it.copy(localPhotoUri = uri, photoBytes = bytes) }
     }
 
     fun onRegisterConfirmPasswordChange(value: String) {
@@ -177,6 +185,9 @@ class AuthViewModel(
     private val _resetPasswordLoading = MutableStateFlow(false)
     val resetPasswordLoading: StateFlow<Boolean> = _resetPasswordLoading.asStateFlow()
 
+    private val _resetPasswordCodeSent = MutableStateFlow(false)
+    val resetPasswordCodeSent: StateFlow<Boolean> = _resetPasswordCodeSent.asStateFlow()
+
     private val _resetPasswordSuccess = MutableStateFlow(false)
     val resetPasswordSuccess: StateFlow<Boolean> = _resetPasswordSuccess.asStateFlow()
 
@@ -192,9 +203,24 @@ class AuthViewModel(
 
             val result = authRepository.resetPasswordForEmail(email)
             result.onSuccess {
+                _resetPasswordCodeSent.value = true
+            }.onFailure { e ->
+                _resetPasswordError.value = e.localizedMessage ?: "Erro ao enviar código"
+            }
+            _resetPasswordLoading.value = false
+        }
+    }
+
+    fun completePasswordReset(email: String, code: String, newPassword: String) {
+        if (email.isBlank() || code.isBlank() || newPassword.length < 8) return
+        viewModelScope.launch {
+            _resetPasswordLoading.value = true
+            _resetPasswordError.value = null
+            val result = authRepository.completePasswordReset(email, code, newPassword)
+            result.onSuccess {
                 _resetPasswordSuccess.value = true
             }.onFailure { e ->
-                _resetPasswordError.value = e.localizedMessage ?: "Failed to send reset link"
+                _resetPasswordError.value = e.localizedMessage ?: "Erro ao atualizar palavra-passe"
             }
             _resetPasswordLoading.value = false
         }
@@ -202,6 +228,7 @@ class AuthViewModel(
 
     fun clearResetPasswordState() {
         _resetPasswordLoading.value = false
+        _resetPasswordCodeSent.value = false
         _resetPasswordSuccess.value = false
         _resetPasswordError.value = null
     }
@@ -240,14 +267,6 @@ class AuthViewModel(
         viewModelScope.launch {
             _registerState.update { it.copy(isLoading = true, formError = null) }
 
-            val nifAvailable = authRepository.isNifAvailable(current.profileType, current.nif)
-            if (!nifAvailable) {
-                _registerState.update {
-                    it.copy(isLoading = false, nifError = R.string.error_nif_taken)
-                }
-                return@launch
-            }
-
             val result = if (current.profileType == ProfileType.CITIZEN) {
                 authRepository.signUpCitizen(
                     name = current.name,
@@ -270,6 +289,15 @@ class AuthViewModel(
             }
 
             result.onSuccess {
+                current.photoBytes?.let { bytes ->
+                    authRepository.uploadAvatar(bytes).onSuccess { url ->
+                        authRepository.updateProfile(
+                            phone = current.phone,
+                            photoUrl = url,
+                            impactDetection = current.impactDetection
+                        )
+                    }
+                }
                 _registerState.update { it.copy(isLoading = false, isSuccess = true) }
             }.onFailure {
                 _registerState.update {
@@ -353,7 +381,7 @@ class AuthViewModel(
         }
     }
 
-    fun verifyEmailOtp(code: String, onSuccess: () -> Unit = {}) {
+    fun verifyEmailOtp(code: String, enable2fa: Boolean = false, onSuccess: () -> Unit = {}) {
         if (_isOtpExpired.value) {
             _mfaError.value = "Código expirado. Por favor solicite um novo código."
             return
@@ -365,13 +393,16 @@ class AuthViewModel(
             _mfaError.value = null
             authRepository.verifyEmailOtp(email, code).fold(
                 onSuccess = {
+                    if (enable2fa) {
+                        authRepository.setEmail2faEnabled(true)
+                    }
                     _mfaLoading.value = false
                     otpTimerJob?.cancel()
                     onSuccess()
                 },
                 onFailure = { err ->
                     _mfaLoading.value = false
-                    _mfaError.value = err.message
+                    _mfaError.value = formatMfaError(err)
                 }
             )
         }
@@ -398,7 +429,7 @@ class AuthViewModel(
                 },
                 onFailure = { err ->
                     _mfaLoading.value = false
-                    _mfaError.value = err.message
+                    _mfaError.value = formatMfaError(err)
                 }
             )
         }
@@ -416,7 +447,7 @@ class AuthViewModel(
                 },
                 onFailure = { err ->
                     _mfaLoading.value = false
-                    _mfaError.value = err.message
+                    _mfaError.value = formatMfaError(err)
                 }
             )
         }
@@ -424,13 +455,18 @@ class AuthViewModel(
 
     fun verifyMfa(code: String, onSuccess: () -> Unit = {}) {
         if (_otpEmail.value.isNotBlank()) {
-            verifyEmailOtp(code, onSuccess)
+            verifyEmailOtp(code = code, onSuccess = onSuccess)
             return
         }
-        val factorId = currentFactorId ?: "default"
         viewModelScope.launch {
             _mfaLoading.value = true
             _mfaError.value = null
+            val factorId = currentFactorId ?: authRepository.getVerifiedTotpFactorId()
+            if (factorId == null) {
+                _mfaLoading.value = false
+                _mfaError.value = "Nenhum fator 2FA configurado"
+                return@launch
+            }
             authRepository.verifyMfaCode(factorId, code).fold(
                 onSuccess = {
                     _mfaLoading.value = false
@@ -438,9 +474,18 @@ class AuthViewModel(
                 },
                 onFailure = { err ->
                     _mfaLoading.value = false
-                    _mfaError.value = err.message
+                    _mfaError.value = formatMfaError(err)
                 }
             )
+        }
+    }
+
+    private fun formatMfaError(err: Throwable): String {
+        val msg = err.message.orEmpty().lowercase()
+        return if (msg.contains("expired") || msg.contains("invalid") || msg.contains("otp") || msg.contains("403") || msg.contains("400")) {
+            "Token inválido ou expirado."
+        } else {
+            "Não foi possível verificar o token. Tente novamente."
         }
     }
 }

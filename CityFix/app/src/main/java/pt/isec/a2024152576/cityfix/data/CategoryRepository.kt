@@ -54,4 +54,15 @@ class CategoryRepository(private val supabase: SupabaseClient) {
             Unit
         }
     }
+
+    suspend fun rename(id: Long, name: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("categories").update(
+                buildJsonObject { put("name", name.trim()) }
+            ) {
+                filter { eq("id", id) }
+            }
+            Unit
+        }
+    }
 }

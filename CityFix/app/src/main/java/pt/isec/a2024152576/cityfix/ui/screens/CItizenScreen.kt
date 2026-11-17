@@ -52,6 +52,7 @@ import pt.isec.a2024152576.cityfix.viewmodel.CitizensUiState
 fun CitizensScreen(
     state: CitizensUiState,
     onActivateCitizen: (String) -> Unit,
+    onRejectCitizen: (String) -> Unit,
     onRefresh: () -> Unit,
     onSignOutClick: () -> Unit,
     bottomBar: @Composable () -> Unit = {}
@@ -102,7 +103,8 @@ fun CitizensScreen(
                         CitizenValidationCard(
                             citizen = citizen,
                             isActivating = state.activatingId == citizen.id,
-                            onActivate = { onActivateCitizen(citizen.id) }
+                            onActivate = { onActivateCitizen(citizen.id) },
+                            onReject = { onRejectCitizen(citizen.id) }
                         )
                     }
                 }
@@ -115,7 +117,8 @@ fun CitizensScreen(
 private fun CitizenValidationCard(
     citizen: Profile,
     isActivating: Boolean,
-    onActivate: () -> Unit
+    onActivate: () -> Unit,
+    onReject: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -189,26 +192,56 @@ private fun CitizenValidationCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Button(
-                onClick = onActivate,
-                enabled = !isActivating,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                if (isActivating) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(18.dp)
-                    )
-                } else {
-                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.citizen_activate_account))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onReject,
+                    enabled = !isActivating,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(stringResource(R.string.citizen_reject_account))
+                }
+
+                Button(
+                    onClick = onActivate,
+                    enabled = !isActivating,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    if (isActivating) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.citizen_activate_account))
+                    }
                 }
             }
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun CitizensScreenPreview() {
+    pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme {
+        CitizensScreen(
+            state = CitizensUiState(isLoading = false),
+            onActivateCitizen = {},
+            onRejectCitizen = {},
+            onRefresh = {},
+            onSignOutClick = {}
+        )
     }
 }

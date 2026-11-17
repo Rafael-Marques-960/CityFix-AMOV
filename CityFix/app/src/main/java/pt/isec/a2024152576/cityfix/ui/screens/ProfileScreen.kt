@@ -46,18 +46,28 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import pt.isec.a2024152576.cityfix.R
+import pt.isec.a2024152576.cityfix.model.ProfileType
 import pt.isec.a2024152576.cityfix.ui.components.AppTextField
+import pt.isec.a2024152576.cityfix.utils.GeoUtils
+import pt.isec.a2024152576.cityfix.utils.ImageUtils
 import pt.isec.a2024152576.cityfix.viewmodel.ProfileUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,11 +78,23 @@ fun ProfileScreen(
     onPhotoPicked: (Uri) -> Unit,
     onImpactDetectionChange: (Boolean) -> Unit,
     onMfaToggle: () -> Unit,
-    onSaveClick: () -> Unit,
+    onSaveClick: (ByteArray?) -> Unit,
     onSignOutClick: () -> Unit,
     onBackClick: () -> Unit,
     bottomBar: @Composable () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    var locationLabel by remember { mutableStateOf("Coimbra") }
+
+    LaunchedEffect(state.latitude, state.longitude) {
+        val lat = state.latitude
+        val lng = state.longitude
+        if (lat != null && lng != null) {
+            val address = GeoUtils.findAddressFromCoordinates(context, lat, lng)
+            locationLabel = address ?: "$lat, $lng"
+        }
+    }
+
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -176,11 +198,13 @@ fun ProfileScreen(
                 icon = Icons.Default.Badge
             )
 
-            LockedFieldCard(
-                labelRes = R.string.profile_location,
-                value = stringResource(R.string.profile_location_locked, state.locationLabel),
-                icon = Icons.Default.LocationOn
-            )
+            if (state.profileType == ProfileType.CITIZEN) {
+                LockedFieldCard(
+                    labelRes = R.string.profile_location,
+                    value = stringResource(R.string.profile_location_locked, locationLabel),
+                    icon = Icons.Default.LocationOn
+                )
+            }
 
             AppTextField(
                 value = state.email,
@@ -229,27 +253,29 @@ fun ProfileScreen(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.profile_impact_title),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                    if (state.profileType == ProfileType.CITIZEN) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.profile_impact_title),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                            }
+                            Switch(
+                                checked = state.impactDetection,
+                                onCheckedChange = onImpactDetectionChange
                             )
                         }
-                        Switch(
-                            checked = state.impactDetection,
-                            onCheckedChange = onImpactDetectionChange
-                        )
                     }
                 }
             }
 
-            if (state.errorMessage != null) {
+            if (state.errorRes != null) {
                 Text(
-                    text = state.errorMessage,
+                    text = stringResource(state.errorRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -264,7 +290,14 @@ fun ProfileScreen(
             }
 
             Button(
-                onClick = onSaveClick,
+                onClick = {
+                    val bytes = state.localPhotoUri?.let {
+                        runCatching {
+                            ImageUtils.scaledJpeg(context, it, ImageUtils.FULL_SIZE, 80)
+                        }.getOrNull()
+                    }
+                    onSaveClick(bytes)
+                },
                 enabled = !state.isSaving,
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
@@ -327,5 +360,28 @@ private fun LockedFieldCard(
                 modifier = Modifier.size(20.dp)
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ProfileScreenPreview() {
+    pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme {
+        ProfileScreen(
+            state = ProfileUiState(
+                isLoading = false,
+                name = "Rafael Madalena",
+                nif = "123456789",
+                email = "rafael@gmail.com",
+                phone = "963008987"
+            ),
+            onPhoneChange = {},
+            onPhotoPicked = {},
+            onImpactDetectionChange = {},
+            onMfaToggle = {},
+            onSaveClick = {},
+            onSignOutClick = {},
+            onBackClick = {}
+        )
     }
 }

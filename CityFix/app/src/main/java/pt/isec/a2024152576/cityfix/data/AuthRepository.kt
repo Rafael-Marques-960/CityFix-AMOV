@@ -3,6 +3,7 @@ package pt.isec.a2024152576.cityfix.data
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.mfa.AuthenticatorAssuranceLevel
 import io.github.jan.supabase.auth.mfa.FactorType
 import io.github.jan.supabase.auth.mfa.MfaFactor
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -12,15 +13,22 @@ import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import pt.isec.a2024152576.cityfix.model.NifAvailableParams
 import pt.isec.a2024152576.cityfix.model.Profile
+import pt.isec.a2024152576.cityfix.model.ProfileStatus
 import pt.isec.a2024152576.cityfix.model.ProfileType
 import io.github.jan.supabase.storage.storage
 
 
 class AuthRepository(private val supabase: SupabaseClient) {
+
+    @Volatile
+    var email2faVerifiedInSession: Boolean = false
+        private set
 
     val sessionStatus: StateFlow<io.github.jan.supabase.auth.status.SessionStatus>
         get() = supabase.auth.sessionStatus
@@ -129,25 +137,26 @@ class AuthRepository(private val supabase: SupabaseClient) {
         }
     }
 
-    suspend fun activateCitizen(citizenId: String): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            supabase.postgrest.from("profiles").update(
-                buildJsonObject {
-                    put("status", pt.isec.a2024152576.cityfix.model.ProfileStatus.ACTIVE.name)
-                }
-            ) {
-                filter { eq("id", citizenId) }
+    suspend fun setCitizenStatus(citizenId: String, status: ProfileStatus): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.postgrest.rpc(
+                    "set_citizen_status",
+                    buildJsonObject {
+                        put("p_profile", citizenId)
+                        put("p_status", status.name)
+                    }
+                )
+                Unit
             }
-            Unit
         }
-    }
 
     suspend fun uploadAvatar(bytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
         val uid = currentUserId() ?: return@withContext Result.failure(IllegalStateException("No active session"))
         runCatching {
-            val bucket = supabase.storage.from("profiles")
-            val path = "$uid/avatar_${System.currentTimeMillis()}.jpg"
-            bucket.upload(path, bytes) { upsert = true }
+            val bucket = supabase.storage.from("incidents")
+            val path = "avatars/$uid/avatar_${System.currentTimeMillis()}.jpg"
+            bucket.upload(path, bytes) { upsert = false }
             bucket.publicUrl(path)
         }
     }
@@ -155,6 +164,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
     suspend fun signIn(email: String, password: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
+                email2faVerifiedInSession = false
                 supabase.auth.signInWith(Email) {
                     this.email = email.trim()
                     this.password = password
@@ -165,6 +175,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
 
     suspend fun signOut(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
+            email2faVerifiedInSession = false
             supabase.auth.signOut()
             Unit
         }
@@ -192,6 +203,56 @@ class AuthRepository(private val supabase: SupabaseClient) {
                 Unit
             }
         }
+
+    suspend fun completePasswordReset(email: String, token: String, newPassword: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.auth.verifyEmailOtp(
+                    type = OtpType.Email.RECOVERY,
+                    email = email.trim(),
+                    token = token.trim()
+                )
+                supabase.auth.updateUser { password = newPassword }
+                Unit
+            }
+        }
+
+    fun isEmail2faEnabled(): Boolean =
+        supabase.auth.currentUserOrNull()?.userMetadata?.get("email_2fa_enabled")?.jsonPrimitive?.booleanOrNull == true
+
+    suspend fun setEmail2faEnabled(enabled: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.auth.updateUser {
+                data = buildJsonObject {
+                    put("email_2fa_enabled", enabled)
+                }
+            }
+            Unit
+        }
+    }
+
+    suspend fun getVerifiedTotpFactorId(): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.auth.mfa.verifiedFactors.firstOrNull()?.id
+        }.getOrNull()
+    }
+
+    suspend fun needsMfaChallenge(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val (current, next) = supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+            current != AuthenticatorAssuranceLevel.AAL2 && next == AuthenticatorAssuranceLevel.AAL2
+        }.getOrDefault(false)
+    }
+
+    suspend fun unenrollMfa(): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val factors = supabase.auth.mfa.verifiedFactors
+            for (factor in factors) {
+                supabase.auth.mfa.unenroll(factor.id)
+            }
+            Unit
+        }
+    }
 
     suspend fun enrollTotp(friendlyName: String = "CityFix"): Result<MfaFactor<FactorType.TOTP.Response>> =
         withContext(Dispatchers.IO) {
@@ -227,6 +288,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
                     email = email.trim(),
                     token = token.trim()
                 )
+                email2faVerifiedInSession = true
                 Unit
             }
         }

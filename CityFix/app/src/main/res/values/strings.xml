@@ -210,4 +210,25 @@
     <string name="notif_closure_reminder_title">Ticket #%1$d will close in 24 hours</string>
     <string name="notif_closure_reminder_text">The issue \"%1$s\" will be closed automatically tomorrow. Reopen it in the app if it is not resolved.</string>
     <string name="closure_auto_note">Automatic closure after 5 days without contestation.</string>
+    <string name="error_category_duplicate">A category with this name already exists</string>
+    <string name="error_category_create">Failed to create category</string>
+    <string name="error_category_rename">Failed to rename category</string>
+    <string name="categories_edit">Edit category</string>
+    <string name="citizen_reject_account">Reject</string>
+    <string name="error_citizen_action">Failed to update citizen status</string>
+    <string name="error_load_profile">Failed to load profile</string>
+    <string name="error_upload_avatar">Failed to upload avatar photo</string>
+    <string name="error_process_photo">Failed to process photo</string>
+    <string name="error_save_profile">Failed to save profile</string>
+    <string name="reset_password_code_label">Verification code</string>
+    <string name="reset_password_new_label">New password</string>
+    <string name="reset_password_confirm_btn">Confirm new password</string>
+    <string name="reset_password_step2_instruction">Enter the 6-digit code sent to your email and your new password.</string>
+    <string name="reset_password_completed">Password updated successfully. You can now sign in.</string>
+    <string name="mfa_enable_success">Two-factor authentication enabled successfully.</string>
+    <string name="mfa_disable_success">Two-factor authentication disabled.</string>
+    <string name="mfa_no_factor">No 2FA factor configured.</string>
+    <string name="session_pending_message">Account pending municipal validation: %1$s</string>
+    <string name="session_rejected_message">Your account was rejected by the municipality.</string>
+    <string name="auth_confirm_password">Confirm password</string>
 </resources>

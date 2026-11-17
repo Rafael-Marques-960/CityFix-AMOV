@@ -72,6 +72,7 @@ fun NavGraphBuilder.operatorGraph(
         CitizensScreen(
             state = state,
             onActivateCitizen = viewModel::activateCitizen,
+            onRejectCitizen = viewModel::rejectCitizen,
             onRefresh = viewModel::refresh,
             onSignOutClick = onSignOut,
             bottomBar = bottomBar
@@ -91,6 +92,9 @@ fun NavGraphBuilder.operatorGraph(
             onOpenCreateDialog = viewModel::openCreateDialog,
             onCloseCreateDialog = viewModel::closeCreateDialog,
             onCreateCategory = viewModel::createCategory,
+            onOpenEditDialog = viewModel::openEditDialog,
+            onCloseEditDialog = viewModel::closeEditDialog,
+            onRenameCategory = viewModel::renameCategory,
             onRefresh = viewModel::refresh,
             onSignOutClick = onSignOut,
             bottomBar = bottomBar
@@ -100,9 +104,13 @@ fun NavGraphBuilder.operatorGraph(
     composable<ProfileRoute> { backStack ->
         val viewModel: ProfileViewModel = viewModel(
             viewModelStoreOwner = backStack,
-            factory = factoryOf { ProfileViewModel(app.authRepository, app.applicationContext) }
+            factory = factoryOf { ProfileViewModel(app.authRepository) }
         )
         val state by viewModel.state.collectAsStateWithLifecycle()
+
+        LaunchedEffect(Unit) {
+            viewModel.loadProfile()
+        }
 
         ProfileScreen(
             state = state,
@@ -110,8 +118,12 @@ fun NavGraphBuilder.operatorGraph(
             onPhotoPicked = viewModel::onPhotoPicked,
             onImpactDetectionChange = viewModel::onImpactDetectionChange,
             onMfaToggle = {
-                val email = app.authRepository.currentUserEmail() ?: ""
-                navController.navigate(MfaChallengeRoute(email))
+                if (state.isMfaEnabled) {
+                    viewModel.disableMfa()
+                } else {
+                    val email = app.authRepository.currentUserEmail() ?: ""
+                    navController.navigate(MfaChallengeRoute(email))
+                }
             },
             onSaveClick = viewModel::saveProfile,
             onSignOutClick = onSignOut,
@@ -133,12 +145,18 @@ fun NavGraphBuilder.operatorGraph(
             authViewModel.startMfaEnroll()
         }
 
+        val ctx = androidx.compose.ui.platform.LocalContext.current
         MfaEnrollScreen(
             secretKey = secretKey,
             isLoading = isLoading,
             errorMessage = error,
             onConfirmEnroll = { code ->
                 authViewModel.confirmMfaEnroll(code) {
+                    android.widget.Toast.makeText(
+                        ctx,
+                        pt.isec.a2024152576.cityfix.R.string.mfa_enable_success,
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
                     navController.popBackStack()
                 }
             },
@@ -165,6 +183,7 @@ fun NavGraphBuilder.operatorGraph(
             }
         }
 
+        val ctx = androidx.compose.ui.platform.LocalContext.current
         MfaChallengeScreen(
             email = email.ifBlank { route.email },
             timerSeconds = timerSeconds,
@@ -173,7 +192,12 @@ fun NavGraphBuilder.operatorGraph(
             isLoading = isLoading,
             errorMessage = error,
             onVerify = { code ->
-                authViewModel.verifyEmailOtp(code) {
+                authViewModel.verifyEmailOtp(code, enable2fa = true) {
+                    android.widget.Toast.makeText(
+                        ctx,
+                        pt.isec.a2024152576.cityfix.R.string.mfa_enable_success,
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
                     navController.popBackStack()
                 }
             },

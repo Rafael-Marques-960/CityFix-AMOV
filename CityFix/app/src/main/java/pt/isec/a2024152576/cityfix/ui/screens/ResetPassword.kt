@@ -46,12 +46,16 @@ import pt.isec.a2024152576.cityfix.ui.components.AppTextField
 fun ResetPasswordScreen(
     initialEmail: String,
     isLoading: Boolean,
+    codeSent: Boolean,
     errorMessage: String?,
     isSuccess: Boolean,
     onSendReset: (String) -> Unit,
+    onCompleteReset: (String, String, String) -> Unit,
     onBackClick: () -> Unit
 ) {
     var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var code by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -100,7 +104,10 @@ fun ResetPasswordScreen(
                 }
 
                 Text(
-                    text = stringResource(R.string.reset_password_instruction),
+                    text = stringResource(
+                        if (codeSent) R.string.reset_password_step2_instruction
+                        else R.string.reset_password_instruction
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -111,8 +118,27 @@ fun ResetPasswordScreen(
                     label = R.string.auth_email,
                     leadingIcon = Icons.Default.Email,
                     keyboardType = KeyboardType.Email,
-                    enabled = !isLoading && !isSuccess
+                    enabled = !isLoading && !codeSent && !isSuccess
                 )
+
+                if (codeSent && !isSuccess) {
+                    AppTextField(
+                        value = code,
+                        onValueChange = { if (it.length <= 8 && it.all { c -> c.isDigit() }) code = it },
+                        label = R.string.reset_password_code_label,
+                        keyboardType = KeyboardType.Number,
+                        enabled = !isLoading
+                    )
+
+                    AppTextField(
+                        value = newPassword,
+                        onValueChange = { newPassword = it },
+                        label = R.string.reset_password_new_label,
+                        keyboardType = KeyboardType.Password,
+                        isPassword = true,
+                        enabled = !isLoading
+                    )
+                }
 
                 if (errorMessage != null) {
                     Text(
@@ -124,7 +150,7 @@ fun ResetPasswordScreen(
 
                 if (isSuccess) {
                     Text(
-                        text = stringResource(R.string.reset_password_success),
+                        text = stringResource(R.string.reset_password_completed),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -132,22 +158,39 @@ fun ResetPasswordScreen(
 
                 Spacer(Modifier.height(8.dp))
 
-                Button(
-                    onClick = { onSendReset(email) },
-                    enabled = email.isNotBlank() && !isLoading && !isSuccess,
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    } else {
-                        Text(stringResource(R.string.reset_password_submit))
+                if (!isSuccess) {
+                    Button(
+                        onClick = {
+                            if (codeSent) {
+                                onCompleteReset(email, code, newPassword)
+                            } else {
+                                onSendReset(email)
+                            }
+                        },
+                        enabled = if (codeSent) {
+                            code.length >= 6 && newPassword.length >= 8 && !isLoading
+                        } else {
+                            email.isNotBlank() && !isLoading
+                        },
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else {
+                            Text(
+                                stringResource(
+                                    if (codeSent) R.string.reset_password_confirm_btn
+                                    else R.string.reset_password_submit
+                                )
+                            )
+                        }
                     }
                 }
 
@@ -158,5 +201,22 @@ fun ResetPasswordScreen(
                 }
             }
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun ResetPasswordPreview() {
+    pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme {
+        ResetPasswordScreen(
+            initialEmail = "rafael@gmail.com",
+            isLoading = false,
+            codeSent = false,
+            errorMessage = null,
+            isSuccess = false,
+            onSendReset = {},
+            onCompleteReset = { _, _, _ -> },
+            onBackClick = {}
+        )
     }
 }

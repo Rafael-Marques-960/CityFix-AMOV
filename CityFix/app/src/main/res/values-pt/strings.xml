@@ -208,4 +208,25 @@
     <string name="notif_closure_reminder_title">A ocorrência #%1$d será encerrada em 24 horas</string>
     <string name="notif_closure_reminder_text">O problema \"%1$s\" será arquivado automaticamente amanhã. Pode reabri-lo na aplicação se a reparação não estiver concluída.</string>
     <string name="closure_auto_note">Fecho automático após 5 dias sem contestação.</string>
+    <string name="error_category_duplicate">Já existe uma categoria com este nome</string>
+    <string name="error_category_create">Não foi possível criar a categoria</string>
+    <string name="error_category_rename">Não foi possível atualizar o nome da categoria</string>
+    <string name="categories_edit">Editar categoria</string>
+    <string name="citizen_reject_account">Rejeitar</string>
+    <string name="error_citizen_action">Não foi possível atualizar o estado do munícipe</string>
+    <string name="error_load_profile">Não foi possível carregar o perfil</string>
+    <string name="error_upload_avatar">Não foi possível enviar a fotografia de perfil</string>
+    <string name="error_process_photo">Não foi possível processar a fotografia</string>
+    <string name="error_save_profile">Não foi possível guardar o perfil</string>
+    <string name="reset_password_code_label">Código de verificação</string>
+    <string name="reset_password_new_label">Nova palavra-passe</string>
+    <string name="reset_password_confirm_btn">Confirmar nova palavra-passe</string>
+    <string name="reset_password_step2_instruction">Introduza o código de 6 dígitos enviado para o seu email e a nova palavra-passe.</string>
+    <string name="reset_password_completed">Palavra-passe atualizada com sucesso. Já pode iniciar sessão.</string>
+    <string name="mfa_enable_success">Autenticação de dois fatores ativada com sucesso.</string>
+    <string name="mfa_disable_success">Autenticação de dois fatores desativada.</string>
+    <string name="mfa_no_factor">Nenhum fator 2FA configurado.</string>
+    <string name="session_pending_message">Conta pendente de validação camarária: %1$s</string>
+    <string name="session_rejected_message">A sua conta foi rejeitada pela câmara municipal.</string>
+    <string name="auth_confirm_password">Confirmar palavra-passe</string>
 </resources>

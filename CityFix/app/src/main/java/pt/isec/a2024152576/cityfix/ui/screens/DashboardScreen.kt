@@ -209,6 +209,9 @@ fun DashboardScreen(
                         OsmMap(
                             latitude = GeoUtils.CENTER_LAT,
                             longitude = GeoUtils.CENTER_LNG,
+                            zoom = pt.isec.a2024152576.cityfix.ui.components.ZOOM_CITY,
+                            showMarker = false,
+                            pins = state.nearbyPins,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -300,5 +303,20 @@ private fun StatCard(
                 )
             }
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun DashboardPreview() {
+    pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme {
+        DashboardScreen(
+            state = DashboardUiState(
+                totalTickets = 12,
+                activeTicketsCount = 5,
+                activeTicketsPercent = 42,
+                avgRepairTime = "1 d 6 h"
+            )
+        )
     }
 }

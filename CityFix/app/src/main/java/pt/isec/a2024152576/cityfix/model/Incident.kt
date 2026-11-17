@@ -146,7 +146,9 @@ fun PublicIncident.toSummary() = IncidentSummary(
     status = status,
     createdAt = createdAt,
     thumbUrl = thumbUrl,
-    isPrivate = false
+    isPrivate = false,
+    latitude = latitude,
+    longitude = longitude
 )
 
 fun Incident.toDetail(view: IncidentView) = IncidentDetail(

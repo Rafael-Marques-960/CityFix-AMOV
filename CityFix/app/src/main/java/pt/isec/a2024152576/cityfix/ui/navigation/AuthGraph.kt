@@ -46,7 +46,6 @@ import pt.isec.a2024152576.cityfix.utils.GeoUtils
 import pt.isec.a2024152576.cityfix.utils.factoryOf
 import pt.isec.a2024152576.cityfix.viewmodel.AuthViewModel
 import pt.isec.a2024152576.cityfix.viewmodel.DashboardViewModel
-import pt.isec.a2024152576.cityfix.viewmodel.OperatorIncidentsViewModel
 
 fun NavGraphBuilder.authGraph(
     navController: NavController,
@@ -84,15 +83,18 @@ fun NavGraphBuilder.authGraph(
     composable<ResetPasswordRoute> { backStack ->
         val route = backStack.toRoute<ResetPasswordRoute>()
         val isLoading by authViewModel.resetPasswordLoading.collectAsStateWithLifecycle()
+        val codeSent by authViewModel.resetPasswordCodeSent.collectAsStateWithLifecycle()
         val isSuccess by authViewModel.resetPasswordSuccess.collectAsStateWithLifecycle()
         val error by authViewModel.resetPasswordError.collectAsStateWithLifecycle()
 
         ResetPasswordScreen(
             initialEmail = route.email,
             isLoading = isLoading,
+            codeSent = codeSent,
             errorMessage = error,
             isSuccess = isSuccess,
             onSendReset = authViewModel::resetPassword,
+            onCompleteReset = authViewModel::completePasswordReset,
             onBackClick = {
                 authViewModel.clearResetPasswordState()
                 navController.popBackStack()
@@ -123,6 +125,8 @@ fun NavGraphBuilder.authGraph(
             onPhoneChange = authViewModel::onRegisterPhoneChange,
             onNifChange = authViewModel::onRegisterNifChange,
             onPasswordChange = authViewModel::onRegisterPasswordChange,
+            onConfirmPasswordChange = authViewModel::onRegisterConfirmPasswordChange,
+            onPhotoSelected = authViewModel::onRegisterPhotoSelected,
             onLocationSelected = authViewModel::onRegisterLocationSelected,
             onUseCurrentLocation = {
                 val app = context.applicationContext as? pt.isec.a2024152576.cityfix.CityFixApp
@@ -155,6 +159,7 @@ fun NavGraphBuilder.authGraph(
             }
         }
 
+        val ctx = LocalContext.current
         MfaChallengeScreen(
             email = email.ifBlank { route.email },
             timerSeconds = timerSeconds,
@@ -163,7 +168,13 @@ fun NavGraphBuilder.authGraph(
             isLoading = isLoading,
             errorMessage = error,
             onVerify = { code ->
-                authViewModel.verifyEmailOtp(code)
+                authViewModel.verifyEmailOtp(code) {
+                    android.widget.Toast.makeText(
+                        ctx,
+                        pt.isec.a2024152576.cityfix.R.string.mfa_enable_success,
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
             },
             onResend = authViewModel::resendEmailOtp,
             onBackClick = {
@@ -199,18 +210,45 @@ fun NavGraphBuilder.authGraph(
         val coroutineScope = rememberCoroutineScope()
         val context = LocalContext.current
 
-        AnonymousOutside10kmScreen(
-            onRetryLocation = {
-                val app = context.applicationContext as? CityFixApp
-                app?.let {
-                    coroutineScope.launch {
-                        val loc = it.locationRepository.current()
-                        if (loc != null && GeoUtils.isInsideMunicipality(loc.latitude, loc.longitude)) {
-                            navController.navigate(DashboardRoute) {
-                                popUpTo<LoginRoute>()
-                            }
+        val retryCheck: () -> Unit = {
+            val app = context.applicationContext as? CityFixApp
+            app?.let {
+                coroutineScope.launch {
+                    val loc = it.locationRepository.current()
+                    if (loc != null && GeoUtils.isInsideMunicipality(loc.latitude, loc.longitude)) {
+                        navController.navigate(DashboardRoute) {
+                            popUpTo<LoginRoute>()
                         }
                     }
+                }
+            }
+        }
+
+        val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+        ) {
+            retryCheck()
+        }
+
+        AnonymousOutside10kmScreen(
+            onRetryLocation = {
+                val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                val hasCoarse = androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (hasFine || hasCoarse) {
+                    retryCheck()
+                } else {
+                    permissionLauncher.launch(
+                        arrayOf(
+                            android.Manifest.permission.ACCESS_FINE_LOCATION,
+                            android.Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
                 }
             },
             onSignInClick = {

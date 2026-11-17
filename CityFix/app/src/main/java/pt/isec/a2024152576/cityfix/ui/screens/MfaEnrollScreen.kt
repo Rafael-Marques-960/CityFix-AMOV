@@ -179,3 +179,17 @@ fun MfaEnrollScreen(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun MfaEnrollPreview() {
+    pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme {
+        MfaEnrollScreen(
+            secretKey = "JBSWY3DPEHPK3PXP",
+            isLoading = false,
+            errorMessage = null,
+            onConfirmEnroll = {},
+            onBackClick = {}
+        )
+    }
+}

@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import pt.isec.a2024152576.cityfix.model.IncidentDetail
 import pt.isec.a2024152576.cityfix.model.IncidentMedia
 import pt.isec.a2024152576.cityfix.model.IncidentStatus
@@ -165,6 +167,21 @@ class IncidentRepository(private val supabase: SupabaseClient) {
                     order("created_at", Order.DESCENDING)
                 }
                 .decodeList<Incident>()
+        }
+    }
+
+    @Serializable
+    data class DashboardStatsDto(
+        val total: Int = 0,
+        @SerialName("active_pct") val activePct: Double = 0.0,
+        @SerialName("avg_resolution_hours") val avgResolutionHours: Double? = null
+    )
+
+    suspend fun dashboardStats(): Result<DashboardStatsDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.rpc("dashboard_stats")
+                .decodeList<DashboardStatsDto>()
+                .firstOrNull() ?: DashboardStatsDto()
         }
     }
 
