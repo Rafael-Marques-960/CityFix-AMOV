@@ -356,7 +356,12 @@ fun CityFixRoot(
                 val anonBottomBar = @Composable {
                     AnonymousBottomBar(navController = navController)
                 }
-                publicIncidentsGraph(app = app, navController = navController, bottomBar = anonBottomBar)
+                publicIncidentsGraph(
+                    app = app,
+                    navController = navController,
+                    within10km = true,
+                    bottomBar = anonBottomBar
+                )
             }
         }
     }

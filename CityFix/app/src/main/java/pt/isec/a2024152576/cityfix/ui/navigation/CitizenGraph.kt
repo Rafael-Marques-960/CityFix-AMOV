@@ -250,6 +250,7 @@ fun NavGraphBuilder.publicIncidentsGraph(
     app: CityFixApp,
     navController: NavController,
     onSignOut: (() -> Unit)? = null,
+    within10km: Boolean = false,
     bottomBar: @Composable () -> Unit = {}
 ) {
     composable<PublicIncidentsRoute> { backStack ->
@@ -257,7 +258,20 @@ fun NavGraphBuilder.publicIncidentsGraph(
             owner = backStack,
             title = R.string.public_incidents,
             filters = IncidentFilter.public,
-            load = app.incidentRepository::publicIncidents,
+            load = {
+                app.incidentRepository.publicIncidents().map { list ->
+                    if (within10km) {
+                        list.filter {
+                            pt.isec.a2024152576.cityfix.utils.GeoUtils.isInsideMunicipality(
+                                it.latitude,
+                                it.longitude
+                            )
+                        }
+                    } else {
+                        list
+                    }
+                }
+            },
             changes = app.incidentRepository.incidentChanges(),
             onIncidentClick = { navController.navigate(PublicIncidentDetailRoute(it)) },
             onBackClick = null,
