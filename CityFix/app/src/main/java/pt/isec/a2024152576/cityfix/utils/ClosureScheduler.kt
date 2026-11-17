@@ -1,9 +1,7 @@
 package pt.isec.a2024152576.cityfix.utils
 
 import android.content.Context
-import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -13,11 +11,13 @@ import java.util.concurrent.TimeUnit
 object ClosureScheduler {
 
     private const val FOUR_DAYS_MS = 4 * TimeUtils.DAY_MS
-    private const val FIVE_DAYS_MS = 5 * TimeUtils.DAY_MS
+    private const val PREFS_NAME = "closure_reminders"
 
     fun schedule(context: Context, incidentId: Long, resolvedAtIso: String) {
         val resolvedMillis = TimeUtils.millis(resolvedAtIso)
+        if (resolvedMillis <= 0L) return
         val now = System.currentTimeMillis()
+        if (now >= resolvedMillis + TimeUtils.REOPEN_WINDOW_MS) return
 
         val remindDelayMs = (resolvedMillis + FOUR_DAYS_MS) - now
         if (remindDelayMs > 0) {
@@ -36,30 +36,26 @@ object ClosureScheduler {
                 ExistingWorkPolicy.REPLACE,
                 remindRequest
             )
-        }
-
-        val closeDelayMs = (resolvedMillis + FIVE_DAYS_MS) - now
-        if (closeDelayMs > 0) {
-            val closeConstraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-
-            val closeRequest = OneTimeWorkRequestBuilder<ClosureReminderWorker>()
-                .setInputData(
-                    workDataOf(
-                        ClosureReminderWorker.KEY_INCIDENT_ID to incidentId,
-                        ClosureReminderWorker.KEY_ACTION to ClosureReminderWorker.ACTION_CLOSE
+        } else {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val key = "reminded_${incidentId}_$resolvedAtIso"
+            if (!prefs.getBoolean(key, false)) {
+                prefs.edit().putBoolean(key, true).apply()
+                val remindRequest = OneTimeWorkRequestBuilder<ClosureReminderWorker>()
+                    .setInputData(
+                        workDataOf(
+                            ClosureReminderWorker.KEY_INCIDENT_ID to incidentId,
+                            ClosureReminderWorker.KEY_ACTION to ClosureReminderWorker.ACTION_REMIND
+                        )
                     )
-                )
-                .setInitialDelay(closeDelayMs, TimeUnit.MILLISECONDS)
-                .setConstraints(closeConstraints)
-                .build()
+                    .build()
 
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                "closure_auto_close_$incidentId",
-                ExistingWorkPolicy.REPLACE,
-                closeRequest
-            )
+                WorkManager.getInstance(context).enqueueUniqueWork(
+                    "closure_remind_$incidentId",
+                    ExistingWorkPolicy.KEEP,
+                    remindRequest
+                )
+            }
         }
     }
 

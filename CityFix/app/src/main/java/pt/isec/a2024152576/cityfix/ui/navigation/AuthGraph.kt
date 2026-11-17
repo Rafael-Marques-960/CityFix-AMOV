@@ -15,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,12 +48,19 @@ import pt.isec.a2024152576.cityfix.utils.factoryOf
 import pt.isec.a2024152576.cityfix.viewmodel.AuthViewModel
 import pt.isec.a2024152576.cityfix.viewmodel.DashboardViewModel
 
+@Composable
+fun resolveErrorMessage(error: Any?): String? = when (error) {
+    is Int -> stringResource(error)
+    is String -> error
+    else -> null
+}
+
 fun NavGraphBuilder.authGraph(
     navController: NavController,
     authViewModel: AuthViewModel,
     onContinueAnonymous: () -> Unit
 ) {
-    composable<LoginRoute> {
+    composable<LoginRoute> { backStack ->
         val state by authViewModel.loginState.collectAsStateWithLifecycle()
 
         LoginScreen(
@@ -60,22 +68,29 @@ fun NavGraphBuilder.authGraph(
             onEmailChange = authViewModel::onLoginEmailChange,
             onPasswordChange = authViewModel::onLoginPasswordChange,
             onLoginClick = authViewModel::login,
-            onLoginWithOtpClick = {
-                if (state.email.isNotBlank()) {
-                    navController.navigate(MfaChallengeRoute(state.email))
+            onRegisterCitizenClick = {
+                navController.navigateIfResumed(backStack, RegisterRoute(ProfileType.CITIZEN)) {
+                    authViewModel.clearLoginState()
+                    authViewModel.initRegister(ProfileType.CITIZEN)
                 }
             },
-            onRegisterCitizenClick = {
-                authViewModel.initRegister(ProfileType.CITIZEN)
-                navController.navigate(RegisterRoute(ProfileType.CITIZEN))
-            },
             onRegisterOperatorClick = {
-                authViewModel.initRegister(ProfileType.OPERATOR)
-                navController.navigate(RegisterRoute(ProfileType.OPERATOR))
+                navController.navigateIfResumed(backStack, RegisterRoute(ProfileType.OPERATOR)) {
+                    authViewModel.clearLoginState()
+                    authViewModel.initRegister(ProfileType.OPERATOR)
+                }
             },
-            onContinueAnonymousClick = onContinueAnonymous,
+            onContinueAnonymousClick = {
+                if (backStack.isResumed()) {
+                    authViewModel.clearLoginState()
+                    onContinueAnonymous()
+                }
+            },
             onForgotPasswordClick = {
-                navController.navigate(ResetPasswordRoute(state.email))
+                val email = state.email
+                navController.navigateIfResumed(backStack, ResetPasswordRoute(email)) {
+                    authViewModel.clearLoginState()
+                }
             }
         )
     }
@@ -96,8 +111,9 @@ fun NavGraphBuilder.authGraph(
             onSendReset = authViewModel::resetPassword,
             onCompleteReset = authViewModel::completePasswordReset,
             onBackClick = {
-                authViewModel.clearResetPasswordState()
-                navController.popBackStack()
+                navController.popIfResumed(backStack) {
+                    authViewModel.clearResetPasswordState()
+                }
             }
         )
     }
@@ -109,7 +125,9 @@ fun NavGraphBuilder.authGraph(
         val coroutineScope = rememberCoroutineScope()
 
         LaunchedEffect(route.profileType) {
-            authViewModel.initRegister(route.profileType)
+            if (state.profileType != route.profileType) {
+                authViewModel.initRegister(route.profileType)
+            }
         }
 
         LaunchedEffect(state.isSuccess) {
@@ -140,7 +158,7 @@ fun NavGraphBuilder.authGraph(
             },
             onImpactDetectionChange = authViewModel::onRegisterImpactDetectionChange,
             onSubmitClick = authViewModel::register,
-            onBackClick = { navController.popBackStack() }
+            onBackClick = { navController.popIfResumed(backStack) }
         )
     }
 
@@ -178,8 +196,9 @@ fun NavGraphBuilder.authGraph(
             },
             onResend = authViewModel::resendEmailOtp,
             onBackClick = {
-                authViewModel.clearOtp()
-                navController.popBackStack()
+                navController.popIfResumed(backStack) {
+                    authViewModel.clearOtp()
+                }
             }
         )
     }
@@ -190,13 +209,15 @@ fun NavGraphBuilder.authGraph(
         val error by authViewModel.mfaError.collectAsStateWithLifecycle()
 
         LaunchedEffect(Unit) {
-            authViewModel.startMfaEnroll()
+            if (secretKey.isBlank()) {
+                authViewModel.startMfaEnroll()
+            }
         }
 
         MfaEnrollScreen(
             secretKey = secretKey,
             isLoading = isLoading,
-            errorMessage = error,
+            errorMessage = resolveErrorMessage(error),
             onConfirmEnroll = { code ->
                 authViewModel.confirmMfaEnroll(code) {
                     navController.popBackStack()
@@ -252,6 +273,7 @@ fun NavGraphBuilder.authGraph(
                 }
             },
             onSignInClick = {
+                authViewModel.clearLoginState()
                 navController.popBackStack()
             }
         )
@@ -271,6 +293,7 @@ fun NavGraphBuilder.authGraph(
             isAnonymous = true,
             onRefresh = viewModel::refresh,
             onSignOutClick = {
+                authViewModel.clearLoginState()
                 navController.navigate(LoginRoute) {
                     popUpTo<LoginRoute> { inclusive = true }
                 }

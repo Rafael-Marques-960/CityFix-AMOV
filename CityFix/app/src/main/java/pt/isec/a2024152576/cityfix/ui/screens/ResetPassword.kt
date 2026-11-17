@@ -1,5 +1,6 @@
 package pt.isec.a2024152576.cityfix.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,7 @@ fun ResetPasswordScreen(
     initialEmail: String,
     isLoading: Boolean,
     codeSent: Boolean,
-    errorMessage: String?,
+    @StringRes errorMessage: Int?,
     isSuccess: Boolean,
     onSendReset: (String) -> Unit,
     onCompleteReset: (String, String, String) -> Unit,
@@ -56,6 +57,7 @@ fun ResetPasswordScreen(
     var email by rememberSaveable { mutableStateOf(initialEmail) }
     var code by rememberSaveable { mutableStateOf("") }
     var newPassword by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -136,13 +138,24 @@ fun ResetPasswordScreen(
                         label = R.string.reset_password_new_label,
                         keyboardType = KeyboardType.Password,
                         isPassword = true,
+                        error = if (newPassword.isNotEmpty() && newPassword.length < 8) R.string.error_password_too_short else null,
+                        enabled = !isLoading
+                    )
+
+                    AppTextField(
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it },
+                        label = R.string.auth_confirm_password,
+                        keyboardType = KeyboardType.Password,
+                        isPassword = true,
+                        error = if (confirmPassword.isNotEmpty() && confirmPassword != newPassword) R.string.error_passwords_do_not_match else null,
                         enabled = !isLoading
                     )
                 }
 
                 if (errorMessage != null) {
                     Text(
-                        text = errorMessage,
+                        text = stringResource(errorMessage),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -168,7 +181,7 @@ fun ResetPasswordScreen(
                             }
                         },
                         enabled = if (codeSent) {
-                            code.length >= 6 && newPassword.length >= 8 && !isLoading
+                            code.length >= 6 && newPassword.length >= 8 && confirmPassword == newPassword && !isLoading
                         } else {
                             email.isNotBlank() && !isLoading
                         },
@@ -187,7 +200,7 @@ fun ResetPasswordScreen(
                             Text(
                                 stringResource(
                                     if (codeSent) R.string.reset_password_confirm_btn
-                                    else R.string.reset_password_submit
+                                    else R.string.reset_password_send
                                 )
                             )
                         }

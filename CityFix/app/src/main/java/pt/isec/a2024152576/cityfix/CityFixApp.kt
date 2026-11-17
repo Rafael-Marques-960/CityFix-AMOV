@@ -28,7 +28,7 @@ class CityFixApp : Application() {
     }
 
     val jsonCache by lazy { JsonCache(this) }
-    val authRepository by lazy { AuthRepository(supabase) }
+    val authRepository by lazy { AuthRepository(supabase, jsonCache, this) }
     val categoryRepository by lazy { CategoryRepository(supabase, jsonCache) }
     val incidentRepository by lazy { IncidentRepository(supabase, jsonCache, File(filesDir, "pending")) }
     val locationRepository by lazy { LocationRepository(this) }

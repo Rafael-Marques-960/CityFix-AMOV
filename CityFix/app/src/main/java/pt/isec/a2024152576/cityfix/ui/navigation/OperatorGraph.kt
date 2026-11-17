@@ -45,7 +45,7 @@ fun NavGraphBuilder.operatorGraph(
                 }
             },
             changes = app.incidentRepository.incidentChanges(),
-            onIncidentClick = { navController.navigate(IncidentDetailRoute(it)) },
+            onIncidentClick = { navController.navigateIfResumed(backStack, IncidentDetailRoute(it)) },
             onSignOutClick = onSignOut,
             bottomBar = bottomBar
         )
@@ -58,7 +58,7 @@ fun NavGraphBuilder.operatorGraph(
             app = app,
             incidentId = route.incidentId,
             view = IncidentView.OPERATOR,
-            onBackClick = { navController.navigateUp() }
+            onBackClick = { navController.popIfResumed(backStack) }
         )
     }
 
@@ -122,12 +122,12 @@ fun NavGraphBuilder.operatorGraph(
                     viewModel.disableMfa()
                 } else {
                     val email = app.authRepository.currentUserEmail() ?: ""
-                    navController.navigate(MfaChallengeRoute(email))
+                    navController.navigateIfResumed(backStack, MfaChallengeRoute(email))
                 }
             },
             onSaveClick = viewModel::saveProfile,
             onSignOutClick = onSignOut,
-            onBackClick = { navController.popBackStack() },
+            onBackClick = { navController.popIfResumed(backStack) },
             bottomBar = bottomBar
         )
     }
@@ -142,14 +142,16 @@ fun NavGraphBuilder.operatorGraph(
         val error by authViewModel.mfaError.collectAsStateWithLifecycle()
 
         LaunchedEffect(Unit) {
-            authViewModel.startMfaEnroll()
+            if (secretKey.isBlank()) {
+                authViewModel.startMfaEnroll()
+            }
         }
 
         val ctx = androidx.compose.ui.platform.LocalContext.current
         MfaEnrollScreen(
             secretKey = secretKey,
             isLoading = isLoading,
-            errorMessage = error,
+            errorMessage = resolveErrorMessage(error),
             onConfirmEnroll = { code ->
                 authViewModel.confirmMfaEnroll(code) {
                     android.widget.Toast.makeText(
@@ -178,7 +180,7 @@ fun NavGraphBuilder.operatorGraph(
         val error by authViewModel.mfaError.collectAsStateWithLifecycle()
 
         LaunchedEffect(route.email) {
-            if (route.email.isNotBlank() && email != route.email) {
+            if (route.email.isNotBlank()) {
                 authViewModel.sendEmailOtp(route.email)
             }
         }
@@ -203,8 +205,9 @@ fun NavGraphBuilder.operatorGraph(
             },
             onResend = authViewModel::resendEmailOtp,
             onBackClick = {
-                authViewModel.clearOtp()
-                navController.popBackStack()
+                navController.popIfResumed(backStack) {
+                    authViewModel.clearOtp()
+                }
             }
         )
     }

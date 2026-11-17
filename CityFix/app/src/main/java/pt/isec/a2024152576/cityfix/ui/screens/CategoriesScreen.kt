@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,8 +67,8 @@ fun CategoriesScreen(
     onSignOutClick: () -> Unit,
     bottomBar: @Composable () -> Unit = {}
 ) {
-    var categoryName by remember { mutableStateOf("") }
-    var editName by remember(state.editingCategory) { mutableStateOf(state.editingCategory?.name ?: "") }
+    var categoryName by rememberSaveable { mutableStateOf("") }
+    var editName by rememberSaveable(state.editingCategory?.id) { mutableStateOf(state.editingCategory?.name ?: "") }
 
     Scaffold(
         topBar = {
@@ -102,7 +103,7 @@ fun CategoriesScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(state.categories, key = { it.id }) { cat ->

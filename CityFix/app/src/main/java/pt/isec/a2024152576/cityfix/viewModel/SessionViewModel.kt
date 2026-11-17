@@ -38,7 +38,11 @@ class SessionViewModel(
                     is SessionStatus.Authenticated -> evaluateAuthenticatedSession()
                     is SessionStatus.NotAuthenticated -> _sessionState.value = SessionState.Anonymous
                     is SessionStatus.Initializing -> Unit
-                    is SessionStatus.RefreshFailure -> Unit
+                    is SessionStatus.RefreshFailure -> {
+                        if (authRepository.currentUserId() != null) {
+                            evaluateAuthenticatedSession()
+                        }
+                    }
                 }
             }
         }
@@ -60,6 +64,7 @@ class SessionViewModel(
             }
             val profile = authRepository.getCurrentProfile()
             if (profile == null) {
+                // Do not call authRepository.signOut() when offline or when profile cannot be fetched
                 if (_sessionState.value == SessionState.Loading) {
                     _sessionState.value = SessionState.Anonymous
                 }

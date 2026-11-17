@@ -1,7 +1,34 @@
 package pt.isec.a2024152576.cityfix.ui.navigation
 
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import kotlinx.serialization.Serializable
 import pt.isec.a2024152576.cityfix.model.ProfileType
+
+fun NavBackStackEntry.isResumed(): Boolean =
+    lifecycle.currentState == Lifecycle.State.RESUMED
+
+fun NavController.navigateIfResumed(
+    from: NavBackStackEntry,
+    route: Any,
+    beforeNavigate: () -> Unit = {}
+) {
+    if (from.isResumed()) {
+        beforeNavigate()
+        navigate(route) { launchSingleTop = true }
+    }
+}
+
+fun NavController.popIfResumed(
+    from: NavBackStackEntry,
+    beforePop: () -> Unit = {}
+) {
+    if (from.isResumed() && previousBackStackEntry != null) {
+        beforePop()
+        popBackStack()
+    }
+}
 
 @Serializable data object LoginRoute
 @Serializable data class RegisterRoute(val profileType: ProfileType)

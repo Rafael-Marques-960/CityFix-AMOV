@@ -40,11 +40,21 @@ class ProfileViewModel(
     private val _state = MutableStateFlow(ProfileUiState())
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
+    private var hasLoaded = false
+
     init {
         loadProfile()
     }
 
-    fun loadProfile() {
+    fun loadProfile(force: Boolean = false) {
+        if (hasLoaded && !force) {
+            viewModelScope.launch {
+                val hasMfa = authRepository.isEmail2faEnabled() || authRepository.getVerifiedTotpFactorId() != null
+                _state.update { it.copy(isMfaEnabled = hasMfa) }
+            }
+            return
+        }
+        hasLoaded = true
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, errorRes = null) }
             val profile = authRepository.getCurrentProfile()
@@ -66,6 +76,7 @@ class ProfileViewModel(
                     )
                 }
             } else {
+                hasLoaded = false
                 _state.update { it.copy(isLoading = false, errorRes = R.string.error_load_profile) }
             }
         }

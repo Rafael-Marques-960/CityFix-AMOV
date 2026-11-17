@@ -1,5 +1,6 @@
 package pt.isec.a2024152576.cityfix.data
 
+import android.content.Context
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import io.github.jan.supabase.SupabaseClient
@@ -47,6 +48,8 @@ import pt.isec.a2024152576.cityfix.model.SubmitIncidentParams
 import pt.isec.a2024152576.cityfix.model.Visibility
 import pt.isec.a2024152576.cityfix.model.toDetail
 import pt.isec.a2024152576.cityfix.model.toSummary
+import pt.isec.a2024152576.cityfix.utils.ClosureScheduler
+import pt.isec.a2024152576.cityfix.utils.NotificationHelper
 import java.io.File
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -54,8 +57,11 @@ import kotlin.time.ExperimentalTime
 class IncidentRepository(
     private val supabase: SupabaseClient,
     private val cache: JsonCache? = null,
-    private val pendingFolder: File? = null
+    private val pendingFolder: File? = null,
+    private val context: Context? = null
 ) {
+    private val appContext: Context?
+        get() = context ?: NotificationHelper.appContext
 
     suspend fun submit(params: SubmitIncidentParams): Result<Long> = withContext(Dispatchers.IO) {
         runCatching {
@@ -107,6 +113,17 @@ class IncidentRepository(
                     order("created_at", Order.DESCENDING)
                 }
                 .decodeList<Incident>()
+                .also { incidents ->
+                    appContext?.let { ctx ->
+                        for (incident in incidents) {
+                            if (incident.status == IncidentStatus.RESOLVED && incident.resolvedAt != null) {
+                                ClosureScheduler.schedule(ctx, incident.id, incident.resolvedAt)
+                            } else {
+                                ClosureScheduler.cancel(ctx, incident.id)
+                            }
+                        }
+                    }
+                }
                 .map { it.toSummary() }
         }
         result.fold(
@@ -247,6 +264,9 @@ class IncidentRepository(
             runCatching {
                 supabase.postgrest.from("incidents").update(StatusUpdate(status, note?.trim())) {
                     filter { eq("id", incidentId) }
+                }
+                if (status != IncidentStatus.RESOLVED) {
+                    appContext?.let { ClosureScheduler.cancel(it, incidentId) }
                 }
                 Unit
             }

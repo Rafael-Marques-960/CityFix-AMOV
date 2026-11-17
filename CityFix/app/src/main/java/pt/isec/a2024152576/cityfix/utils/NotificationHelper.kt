@@ -16,7 +16,7 @@ import pt.isec.a2024152576.cityfix.R
 
 object NotificationHelper {
     const val CHANNEL_CLOSURE = "incident_closure_channel"
-    private const val NOTIFICATION_ID_BASE = 100_000
+    const val CLOSURE_ID_BASE = 500_000
     const val CHANNEL_IMPACT = "impact"
     const val CHANNEL_STATUS = "status"
     const val CHANNEL_MESSAGES = "messages"
@@ -33,7 +33,11 @@ object NotificationHelper {
     const val SERVICE_REQUEST_CODE = 9001
     private const val INCIDENT_REQUEST_BASE = 1_000_000
 
+    @Volatile
+    internal var appContext: Context? = null
+
     fun createChannels(context: Context) {
+        appContext = context.applicationContext
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -113,7 +117,7 @@ object NotificationHelper {
             .setAutoCancel(true)
             .build()
 
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_BASE + incidentId.toInt(), notification)
+        NotificationManagerCompat.from(context).notify(CLOSURE_ID_BASE + incidentId.toInt(), notification)
     }
 
     fun incidentIntent(context: Context, incidentId: Long): PendingIntent {

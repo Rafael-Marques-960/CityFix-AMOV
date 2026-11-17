@@ -1,5 +1,6 @@
 package pt.isec.a2024152576.cityfix.data
 
+import android.content.Context
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
@@ -22,13 +23,75 @@ import pt.isec.a2024152576.cityfix.model.Profile
 import pt.isec.a2024152576.cityfix.model.ProfileStatus
 import pt.isec.a2024152576.cityfix.model.ProfileType
 import io.github.jan.supabase.storage.storage
+import java.io.File
 
 
-class AuthRepository(private val supabase: SupabaseClient) {
+class AuthRepository(
+    private val supabase: SupabaseClient,
+    private val jsonCache: JsonCache? = null,
+    private val context: Context? = null
+) {
+
+    private val prefs = context?.getSharedPreferences("cityfix_auth", Context.MODE_PRIVATE)
 
     @Volatile
-    var email2faVerifiedInSession: Boolean = false
-        private set
+    private var memoryEmail2faVerified: Boolean = false
+
+    var email2faVerifiedInSession: Boolean
+        get() {
+            val uid = currentUserId()
+            if (uid != null && prefs != null) {
+                return prefs.getBoolean("email_2fa_verified_$uid", memoryEmail2faVerified)
+            }
+            return memoryEmail2faVerified
+        }
+        private set(value) {
+            memoryEmail2faVerified = value
+            val uid = currentUserId()
+            if (prefs != null) {
+                val editor = prefs.edit()
+                if (!value) {
+                    prefs.all.keys
+                        .filter { it.startsWith("email_2fa_verified_") }
+                        .forEach { editor.remove(it) }
+                }
+                if (uid != null) {
+                    editor.putBoolean("email_2fa_verified_$uid", value)
+                }
+                editor.apply()
+            }
+        }
+
+    @Volatile
+    var activeOtpEmail: String = prefs?.getString("active_otp_email", "") ?: ""
+        private set(value) {
+            field = value
+            prefs?.edit()?.putString("active_otp_email", value)?.apply()
+        }
+
+    @Volatile
+    var otpExpiresAtMs: Long = prefs?.getLong("otp_expires_at_ms", 0L) ?: 0L
+        private set(value) {
+            field = value
+            prefs?.edit()?.putLong("otp_expires_at_ms", value)?.apply()
+        }
+
+    fun remainingOtpSeconds(email: String): Int {
+        val target = email.trim()
+        if (target.isBlank() || !activeOtpEmail.equals(target, ignoreCase = true)) return 0
+        val diffMs = otpExpiresAtMs - System.currentTimeMillis()
+        return if (diffMs > 0L) ((diffMs + 999L) / 1000L).toInt().coerceAtMost(60) else 0
+    }
+
+    fun markOtpActive(email: String, durationSeconds: Int = 60) {
+        activeOtpEmail = email.trim()
+        otpExpiresAtMs = System.currentTimeMillis() + durationSeconds * 1000L
+    }
+
+    fun clearActiveOtp() {
+        activeOtpEmail = ""
+        otpExpiresAtMs = 0L
+    }
 
     val sessionStatus: StateFlow<io.github.jan.supabase.auth.status.SessionStatus>
         get() = supabase.auth.sessionStatus
@@ -169,6 +232,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
                     this.email = email.trim()
                     this.password = password
                 }
+                email2faVerifiedInSession = false
                 Unit
             }
         }
@@ -176,23 +240,38 @@ class AuthRepository(private val supabase: SupabaseClient) {
     suspend fun signOut(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             email2faVerifiedInSession = false
+            clearCachedProfile()
             supabase.auth.signOut()
             Unit
+        }
+    }
+
+    private fun clearCachedProfile() {
+        runCatching {
+            context?.filesDir?.let { filesDir ->
+                File(File(filesDir, "cache"), "current_profile.json").delete()
+                File(File(filesDir, "cache"), "current_profile.json.json").delete()
+            }
         }
     }
 
     suspend fun getCurrentProfile(): Profile? = withContext(Dispatchers.IO) {
         val uid = currentUserId() ?: return@withContext null
         try {
-            supabase.postgrest.from("profiles")
+            val profile = supabase.postgrest.from("profiles")
                 .select {
                     filter {
                         eq("id", uid)
                     }
                 }
                 .decodeSingleOrNull<Profile>()
+            if (profile != null) {
+                jsonCache?.write("current_profile", Profile.serializer(), profile)
+            }
+            profile
         } catch (e: Exception) {
-            null
+            val cached = jsonCache?.read("current_profile", Profile.serializer())
+            if (cached?.id == uid) cached else null
         }
     }
 
@@ -271,12 +350,27 @@ class AuthRepository(private val supabase: SupabaseClient) {
 
     suspend fun sendEmailOtp(email: String): Result<Unit> =
         withContext(Dispatchers.IO) {
+            val target = email.trim()
+            if (remainingOtpSeconds(target) > 0) {
+                return@withContext Result.success(Unit)
+            }
             runCatching {
                 supabase.auth.signInWith(OTP) {
-                    this.email = email.trim()
+                    this.email = target
                     this.createUser = false
                 }
+                markOtpActive(target, 60)
                 Unit
+            }.recoverCatching { err ->
+                val msg = err.message.orEmpty()
+                val rateLimitMatch = Regex("""after\s+(\d+)\s+seconds""", RegexOption.IGNORE_CASE).find(msg)
+                if (rateLimitMatch != null || msg.contains("over_email_send_rate_limit", ignoreCase = true) || msg.contains("429")) {
+                    val waitSec = rateLimitMatch?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(1, 60) ?: 60
+                    markOtpActive(target, waitSec)
+                    Unit
+                } else {
+                    throw err
+                }
             }
         }
 
@@ -289,6 +383,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
                     token = token.trim()
                 )
                 email2faVerifiedInSession = true
+                clearActiveOtp()
                 Unit
             }
         }

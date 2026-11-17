@@ -6,6 +6,7 @@ import android.location.Geocoder
 import android.location.Location
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -18,13 +19,21 @@ class LocationRepository(context: Context) {
 
     @SuppressLint("MissingPermission")
     suspend fun current(): Location? = try {
-        val cached = client.lastLocation.await()
-        if (cached != null && System.currentTimeMillis() - cached.time < 5 * 60 * 1000L) {
-            cached
+        val tokenSource = CancellationTokenSource()
+        val fresh = withTimeoutOrNull(800L) {
+            client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, tokenSource.token).await()
+        }
+        if (fresh != null) {
+            fresh
         } else {
-            withTimeoutOrNull(2500L) {
-                client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null).await()
-            } ?: cached
+            tokenSource.cancel()
+            val balancedSource = CancellationTokenSource()
+            withTimeoutOrNull(800L) {
+                client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, balancedSource.token).await()
+            } ?: run {
+                balancedSource.cancel()
+                client.lastLocation.await()
+            }
         }
     } catch (e: Exception) {
         null
