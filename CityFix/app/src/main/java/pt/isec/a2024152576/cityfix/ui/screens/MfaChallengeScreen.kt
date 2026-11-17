@@ -1,5 +1,6 @@
 package pt.isec.a2024152576.cityfix.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,9 +37,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,12 +61,18 @@ fun MfaChallengeScreen(
     isExpired: Boolean = false,
     canResend: Boolean = false,
     isLoading: Boolean = false,
-    errorMessage: String? = null,
+    @StringRes errorMessage: Int? = null,
     onVerify: (String) -> Unit,
     onResend: () -> Unit = {},
     onBackClick: () -> Unit
 ) {
-    var code by remember { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(isExpired) {
+        if (isExpired) {
+            code = ""
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -181,7 +189,7 @@ fun MfaChallengeScreen(
             if (errorMessage != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = errorMessage,
+                    text = stringResource(errorMessage),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center
@@ -211,7 +219,10 @@ fun MfaChallengeScreen(
             if (canResend || isExpired) {
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
-                    onClick = onResend,
+                    onClick = {
+                        code = ""
+                        onResend()
+                    },
                     enabled = !isLoading,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier

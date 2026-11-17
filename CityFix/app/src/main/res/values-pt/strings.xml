@@ -145,7 +145,8 @@
     <string name="search">Pesquisar</string>
     <string name="reset_password_title">Reposição de Palavra-Passe</string>
     <string name="reset_password_instruction">Introduza o email registado para receber as instruções de recuperação de acesso.</string>
-    <string name="reset_password_submit">Enviar ligação de reposição</string>
+    <string name="reset_password_submit">Enviar código de recuperação</string>
+    <string name="reset_password_send">Enviar código de recuperação</string>
     <string name="reset_password_success">Email de recuperação enviado com sucesso. Verifique a sua caixa de entrada.</string>
     <string name="back_to_login">Voltar ao Início de Sessão</string>
     <string name="profile_title">Perfil</string>
@@ -225,6 +226,14 @@
     <string name="mfa_enable_success">Autenticação de dois fatores ativada com sucesso.</string>
     <string name="mfa_disable_success">Autenticação de dois fatores desativada.</string>
     <string name="mfa_no_factor">Nenhum fator 2FA configurado.</string>
+    <string name="error_smtp_send_failed">Não foi possível enviar o código por email (falha no servidor SMTP). Tente mais tarde.</string>
+    <string name="error_user_not_registered">Utilizador não registado na plataforma.</string>
+    <string name="error_otp_rate_limit">Por favor aguarde um momento antes de solicitar um novo código.</string>
+    <string name="error_send_otp_failed">Não foi possível enviar o código por email. Tente novamente.</string>
+    <string name="error_verify_otp_failed">Não foi possível verificar o código. Tente novamente.</string>
+    <string name="error_reset_password_send">Não foi possível enviar o código de recuperação. Tente novamente.</string>
+    <string name="error_reset_password_update">Não foi possível atualizar a palavra-passe. Tente novamente.</string>
+    <string name="error_same_password">A nova palavra-passe deve ser diferente da atual.</string>
     <string name="session_pending_message">Conta pendente de validação camarária: %1$s</string>
     <string name="session_rejected_message">A sua conta foi rejeitada pela câmara municipal.</string>
     <string name="auth_confirm_password">Confirmar palavra-passe</string>

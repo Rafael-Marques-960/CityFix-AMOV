@@ -147,7 +147,8 @@
     <string name="search">Search</string>
     <string name="reset_password_title">Password Reset</string>
     <string name="reset_password_instruction">Enter your registered email address to receive password recovery instructions.</string>
-    <string name="reset_password_submit">Send reset link</string>
+    <string name="reset_password_submit">Send recovery code</string>
+    <string name="reset_password_send">Send recovery code</string>
     <string name="reset_password_success">Recovery email sent successfully. Check your inbox.</string>
     <string name="back_to_login">Back to Sign In</string>
     <string name="profile_title">Profile</string>
@@ -227,6 +228,14 @@
     <string name="mfa_enable_success">Two-factor authentication enabled successfully.</string>
     <string name="mfa_disable_success">Two-factor authentication disabled.</string>
     <string name="mfa_no_factor">No 2FA factor configured.</string>
+    <string name="error_smtp_send_failed">Email service could not send the code. Please try again later.</string>
+    <string name="error_user_not_registered">User is not registered on the platform.</string>
+    <string name="error_otp_rate_limit">Please wait a moment before requesting a new code.</string>
+    <string name="error_send_otp_failed">Could not send verification code by email. Please try again.</string>
+    <string name="error_verify_otp_failed">Could not verify the code. Please try again.</string>
+    <string name="error_reset_password_send">Could not send recovery code. Please try again.</string>
+    <string name="error_reset_password_update">Could not update password. Please try again.</string>
+    <string name="error_same_password">New password must be different from the current password.</string>
     <string name="session_pending_message">Account pending municipal validation: %1$s</string>
     <string name="session_rejected_message">Your account was rejected by the municipality.</string>
     <string name="auth_confirm_password">Confirm password</string>

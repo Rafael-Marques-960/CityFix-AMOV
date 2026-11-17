@@ -90,7 +90,18 @@ class AuthViewModel(
 
     fun login() {
         val current = _loginState.value
-        if (current.isLoading || !current.isValid) return
+        if (current.isLoading) return
+        val emailErr = Validators.email(current.email)
+        val passErr = Validators.required(current.password)
+        if (emailErr != null || passErr != null || !current.isValid) {
+            _loginState.update {
+                it.copy(
+                    emailError = emailErr,
+                    passwordError = passErr
+                )
+            }
+            return
+        }
         _loginState.update { it.copy(isLoading = true, formError = null) }
 
         viewModelScope.launch {
@@ -108,7 +119,17 @@ class AuthViewModel(
     }
 
     fun initRegister(type: ProfileType) {
-        _registerState.update { RegisterUiState(profileType = type) }
+        _registerState.update { current ->
+            if (current.profileType != type || current.isSuccess) {
+                RegisterUiState(profileType = type)
+            } else {
+                current
+            }
+        }
+    }
+
+    fun resetRegister(type: ProfileType = _registerState.value.profileType) {
+        _registerState.value = RegisterUiState(profileType = type)
     }
 
     fun onRegisterNameChange(value: String) {
@@ -195,11 +216,16 @@ class AuthViewModel(
     private val _resetPasswordSuccess = MutableStateFlow(false)
     val resetPasswordSuccess: StateFlow<Boolean> = _resetPasswordSuccess.asStateFlow()
 
-    private val _resetPasswordError = MutableStateFlow<String?>(null)
-    val resetPasswordError: StateFlow<String?> = _resetPasswordError.asStateFlow()
+    private val _resetPasswordError = MutableStateFlow<Int?>(null)
+    val resetPasswordError: StateFlow<Int?> = _resetPasswordError.asStateFlow()
 
     fun resetPassword(email: String) {
         if (email.isBlank()) return
+        val emailErr = Validators.email(email)
+        if (emailErr != null) {
+            _resetPasswordError.value = emailErr
+            return
+        }
         viewModelScope.launch {
             _resetPasswordLoading.value = true
             _resetPasswordError.value = null
@@ -209,14 +235,25 @@ class AuthViewModel(
             result.onSuccess {
                 _resetPasswordCodeSent.value = true
             }.onFailure { e ->
-                _resetPasswordError.value = e.localizedMessage ?: "Erro ao enviar código"
+                val rawMsg = e.message.orEmpty().lowercase()
+                _resetPasswordError.value = when {
+                    rawMsg.contains("unexpected_failure") || rawMsg.contains("error sending") ->
+                        R.string.error_smtp_send_failed
+                    rawMsg.contains("rate_limit") || rawMsg.contains("429") || rawMsg.contains("seconds") ->
+                        R.string.error_otp_rate_limit
+                    else -> R.string.error_reset_password_send
+                }
             }
             _resetPasswordLoading.value = false
         }
     }
 
     fun completePasswordReset(email: String, code: String, newPassword: String) {
-        if (email.isBlank() || code.isBlank() || newPassword.length < 8) return
+        if (email.isBlank() || code.isBlank()) return
+        if (newPassword.length < 8) {
+            _resetPasswordError.value = R.string.error_password_too_short
+            return
+        }
         viewModelScope.launch {
             _resetPasswordLoading.value = true
             _resetPasswordError.value = null
@@ -224,7 +261,17 @@ class AuthViewModel(
             result.onSuccess {
                 _resetPasswordSuccess.value = true
             }.onFailure { e ->
-                _resetPasswordError.value = e.localizedMessage ?: "Erro ao atualizar palavra-passe"
+                val msg = e.message.orEmpty().lowercase()
+                _resetPasswordError.value = when {
+                    msg.contains("same_password") || msg.contains("different from the old password") ->
+                        R.string.error_same_password
+                    msg.contains("expired") || msg.contains("invalid") || msg.contains("otp") ||
+                        msg.contains("token") || msg.contains("403") || msg.contains("400") ->
+                        R.string.mfa_invalid_code
+                    msg.contains("weak_password") ->
+                        R.string.error_password_too_short
+                    else -> R.string.error_reset_password_update
+                }
             }
             _resetPasswordLoading.value = false
         }
@@ -315,8 +362,8 @@ class AuthViewModel(
     private val _mfaLoading = MutableStateFlow(false)
     val mfaLoading: StateFlow<Boolean> = _mfaLoading.asStateFlow()
 
-    private val _mfaError = MutableStateFlow<String?>(null)
-    val mfaError: StateFlow<String?> = _mfaError.asStateFlow()
+    private val _mfaError = MutableStateFlow<Int?>(null)
+    val mfaError: StateFlow<Int?> = _mfaError.asStateFlow()
 
     private val _mfaSecretKey = MutableStateFlow("")
     val mfaSecretKey: StateFlow<String> = _mfaSecretKey.asStateFlow()
@@ -382,13 +429,15 @@ class AuthViewModel(
                 },
                 onFailure = { err ->
                     _mfaLoading.value = false
-                    val rawMsg = err.message.orEmpty()
+                    val rawMsg = err.message.orEmpty().lowercase()
                     _mfaError.value = when {
-                        rawMsg.contains("unexpected_failure") || rawMsg.contains("Error sending magic link") ->
-                            "Falha de envio SMTP. O Resend gratuito apenas envia para o email associado à tua conta Resend."
-                        rawMsg.contains("otp_disabled") || rawMsg.contains("Signups not allowed") ->
-                            "Utilizador não registado na plataforma."
-                        else -> err.localizedMessage ?: "Erro ao enviar código por email"
+                        rawMsg.contains("unexpected_failure") || rawMsg.contains("error sending") ->
+                            R.string.error_smtp_send_failed
+                        rawMsg.contains("otp_disabled") || rawMsg.contains("signups not allowed") || rawMsg.contains("user not found") ->
+                            R.string.error_user_not_registered
+                        rawMsg.contains("rate_limit") || rawMsg.contains("429") || rawMsg.contains("seconds") ->
+                            R.string.error_otp_rate_limit
+                        else -> R.string.error_send_otp_failed
                     }
                 }
             )
@@ -398,17 +447,21 @@ class AuthViewModel(
     fun resendEmailOtp() {
         val email = _otpEmail.value
         if (email.isBlank() || _mfaLoading.value) return
-        if (authRepository.remainingOtpSeconds(email) > 0) {
+        if (!_canResendOtp.value && !_isOtpExpired.value && authRepository.remainingOtpSeconds(email) > 0) {
             startOtpTimer(email)
             return
         }
+        authRepository.clearActiveOtp()
+        _isOtpExpired.value = false
+        _canResendOtp.value = false
+        _mfaError.value = null
         sendEmailOtp(email)
     }
 
     fun verifyEmailOtp(code: String, enable2fa: Boolean = false, onSuccess: () -> Unit = {}) {
         if (_mfaLoading.value) return
         if (_isOtpExpired.value) {
-            _mfaError.value = "Código expirado. Por favor solicite um novo código."
+            _mfaError.value = R.string.mfa_expired
             return
         }
         val email = _otpEmail.value
@@ -489,7 +542,7 @@ class AuthViewModel(
             val factorId = currentFactorId ?: authRepository.getVerifiedTotpFactorId()
             if (factorId == null) {
                 _mfaLoading.value = false
-                _mfaError.value = "Nenhum fator 2FA configurado"
+                _mfaError.value = R.string.mfa_no_factor
                 return@launch
             }
             authRepository.verifyMfaCode(factorId, code).fold(
@@ -505,12 +558,13 @@ class AuthViewModel(
         }
     }
 
-    private fun formatMfaError(err: Throwable): String {
+    @StringRes
+    private fun formatMfaError(err: Throwable): Int {
         val msg = err.message.orEmpty().lowercase()
-        return if (msg.contains("expired") || msg.contains("invalid") || msg.contains("otp") || msg.contains("403") || msg.contains("400")) {
-            "Token inválido ou expirado."
+        return if (msg.contains("expired") || msg.contains("invalid") || msg.contains("otp") || msg.contains("token") || msg.contains("403") || msg.contains("400")) {
+            R.string.mfa_invalid_code
         } else {
-            "Não foi possível verificar o token. Tente novamente."
+            R.string.error_verify_otp_failed
         }
     }
 }
