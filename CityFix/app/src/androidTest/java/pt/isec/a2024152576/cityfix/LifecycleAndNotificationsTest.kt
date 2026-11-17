@@ -81,9 +81,9 @@ class LifecycleAndNotificationsTest {
         val distNear = GeoUtils.distance(nearLat, incLng, incLat, incLng)
         assertTrue("Expected <= 20m, was $distNear", distNear <= GeoUtils.PROXIMITY_RADIUS_M)
 
-        // ~33 meters north -> outside 30m exit hysteresis radius
+        // ~33 meters north -> outside 25m exit hysteresis radius
         val farLat = 40.20530
         val distFar = GeoUtils.distance(farLat, incLng, incLat, incLng)
-        assertTrue("Expected > 30m, was $distFar", distFar > ProximityService.EXIT_RADIUS_M)
+        assertTrue("Expected > ${ProximityService.EXIT_RADIUS_M}m, was $distFar", distFar > ProximityService.EXIT_RADIUS_M)
     }
 }

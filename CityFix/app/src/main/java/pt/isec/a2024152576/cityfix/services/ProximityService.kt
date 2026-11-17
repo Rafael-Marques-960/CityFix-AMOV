@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
 class ProximityService : Service() {
 
     companion object {
-        const val EXIT_RADIUS_M = 30f
+        const val EXIT_RADIUS_M = 25f
     }
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
