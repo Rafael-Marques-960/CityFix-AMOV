@@ -10,8 +10,8 @@ import kotlin.math.sqrt
 class ImpactDetector(context: Context, private val onImpact: () -> Unit) : SensorEventListener {
 
     companion object {
-        const val MAX_ACCELERATION = 14.0f
-        const val MIN_ACCELERATION = 6.0f
+        const val MAX_ACCELERATION = 35.0f
+        const val MIN_ACCELERATION = 0.5f
         const val IMPACT_DEBOUNCE_MS = 10_000L
     }
 
