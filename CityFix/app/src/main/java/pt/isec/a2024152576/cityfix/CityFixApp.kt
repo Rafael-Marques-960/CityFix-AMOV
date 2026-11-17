@@ -35,6 +35,8 @@ class CityFixApp : Application() {
     val mediaRepository by lazy { MediaRepository(this, supabase) }
     val uploadQueue by lazy { UploadQueue(this) }
 
+    var openIncidentId: Long? = null
+
     override fun onCreate() {
         super.onCreate()
         NotificationHelper.createChannels(this)

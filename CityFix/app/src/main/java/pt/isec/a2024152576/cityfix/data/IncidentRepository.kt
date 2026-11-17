@@ -28,6 +28,8 @@ import pt.isec.a2024152576.cityfix.model.IncidentStatus
 import pt.isec.a2024152576.cityfix.model.IncidentSummary
 import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.model.Incident
+import pt.isec.a2024152576.cityfix.model.IncidentRow
+import pt.isec.a2024152576.cityfix.model.MessageRecord
 import pt.isec.a2024152576.cityfix.model.Message
 import pt.isec.a2024152576.cityfix.model.MessageInsert
 import pt.isec.a2024152576.cityfix.model.PendingIncident
@@ -38,6 +40,8 @@ import pt.isec.a2024152576.cityfix.model.Visibility
 import pt.isec.a2024152576.cityfix.model.toDetail
 import pt.isec.a2024152576.cityfix.model.toSummary
 import java.io.File
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 class IncidentRepository(
     private val supabase: SupabaseClient,
@@ -232,6 +236,35 @@ class IncidentRepository(
 
     fun incidentChanges(): Flow<Unit> =
         changes<PostgresAction>("incidents").map { }
+
+    fun incidentRecordUpdates(): Flow<IncidentRow> =
+        changes<PostgresAction.Update>("incidents").map { it.decodeRecord<IncidentRow>() }
+
+    fun allNewMessages(): Flow<MessageRecord> =
+        changes<PostgresAction.Insert>("incident_messages").map { it.decodeRecord<MessageRecord>() }
+
+    suspend fun incidentRows(): Result<List<IncidentRow>> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("incidents")
+                .select(Columns.raw("id, status, latitude, longitude, operator_near_at"))
+                .decodeList<IncidentRow>()
+        }
+    }
+
+    suspend fun activeIncidentRows(): Result<List<IncidentRow>> =
+        incidentRows().map { list -> list.filter { it.status.active } }
+
+    @OptIn(ExperimentalTime::class)
+    suspend fun markOperatorNear(id: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            supabase.postgrest.from("incidents").update(
+                mapOf("operator_near_at" to Clock.System.now().toString())
+            ) {
+                filter { eq("id", id) }
+            }
+            Unit
+        }
+    }
 
     private inline fun <reified T : PostgresAction> changes(table: String, column: String? = null, id: Long? = null): Flow<T> = flow {
         val channel = supabase.channel("$table-$id-${System.nanoTime()}")

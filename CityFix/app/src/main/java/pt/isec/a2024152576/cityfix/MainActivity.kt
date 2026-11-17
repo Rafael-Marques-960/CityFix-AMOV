@@ -13,19 +13,24 @@ import pt.isec.a2024152576.cityfix.ui.theme.CityFixTheme
 
 class MainActivity : ComponentActivity() {
     private val openImpactForm = MutableStateFlow(false)
+    private val openIncidentId = MutableStateFlow<Long?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as CityFixApp
         openImpactForm.value = intent.getBooleanExtra("openImpactForm", false)
+        if (savedInstanceState == null) openIncidentId.value = incidentIdOf(intent)
         setContent {
             val open by openImpactForm.collectAsState()
+            val incidentId by openIncidentId.collectAsState()
             CityFixTheme {
                 CityFixRoot(
                     app = app,
                     openImpactForm = open,
-                    onImpactFormOpened = { openImpactForm.value = false }
+                    onImpactFormOpened = { openImpactForm.value = false },
+                    openIncidentId = incidentId,
+                    onIncidentOpened = { openIncidentId.value = null }
                 )
             }
         }
@@ -35,5 +40,11 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openImpactForm.value = intent.getBooleanExtra("openImpactForm", false)
+        openIncidentId.value = incidentIdOf(intent)
+    }
+
+    private fun incidentIdOf(intent: Intent): Long? {
+        val id = intent.getLongExtra("incidentId", -1L)
+        return if (id >= 0) id else null
     }
 }

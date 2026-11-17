@@ -3,9 +3,7 @@ package pt.isec.a2024152576.cityfix.ui
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Intent
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -46,9 +45,14 @@ import pt.isec.a2024152576.cityfix.CityFixApp
 import pt.isec.a2024152576.cityfix.MainActivity
 import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.services.ImpactDetector
+import pt.isec.a2024152576.cityfix.services.ProximityService
+import pt.isec.a2024152576.cityfix.services.RealtimeNotifier
 import pt.isec.a2024152576.cityfix.ui.components.AnonymousBottomBar
+import pt.isec.a2024152576.cityfix.ui.components.NotificationPermissionRequest
+import pt.isec.a2024152576.cityfix.ui.components.OperatorPermissions
 import pt.isec.a2024152576.cityfix.ui.navigation.AnonymousOutside10kmRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.DashboardRoute
+import pt.isec.a2024152576.cityfix.ui.navigation.IncidentDetailRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.IncidentFormRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.LoginRoute
 import pt.isec.a2024152576.cityfix.ui.navigation.MyIncidentsRoute
@@ -65,7 +69,13 @@ import pt.isec.a2024152576.cityfix.viewmodel.SessionState
 import pt.isec.a2024152576.cityfix.viewmodel.SessionViewModel
 
 @Composable
-fun CityFixRoot(app: CityFixApp, openImpactForm: Boolean, onImpactFormOpened: () -> Unit) {
+fun CityFixRoot(
+    app: CityFixApp,
+    openImpactForm: Boolean,
+    onImpactFormOpened: () -> Unit,
+    openIncidentId: Long?,
+    onIncidentOpened: () -> Unit
+) {
     val sessionViewModel: SessionViewModel = viewModel(
         factory = factoryOf { SessionViewModel(app.authRepository) }
     )
@@ -94,13 +104,16 @@ fun CityFixRoot(app: CityFixApp, openImpactForm: Boolean, onImpactFormOpened: ()
             val lifecycleOwner = LocalLifecycleOwner.current
             var showImpactDialog by rememberSaveable { mutableStateOf(false) }
 
-            val notificationPermissionLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission()
-            ) { }
+            NotificationPermissionRequest()
 
-            LaunchedEffect(state.profile.impactDetection) {
-                if (state.profile.impactDetection && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            LaunchedEffect(state.profile.id) {
+                RealtimeNotifier(app).run(state.profile.id, false)
+            }
+
+            LaunchedEffect(openIncidentId) {
+                if (openIncidentId != null) {
+                    citizenNavController.navigate(IncidentDetailRoute(openIncidentId))
+                    onIncidentOpened()
                 }
             }
 
@@ -131,8 +144,8 @@ fun CityFixRoot(app: CityFixApp, openImpactForm: Boolean, onImpactFormOpened: ()
 
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) detector.start()
-                        if (event == Lifecycle.Event.ON_PAUSE) detector.stop()
+                        if (event == Lifecycle.Event.ON_START) detector.start()
+                        if (event == Lifecycle.Event.ON_STOP) detector.stop()
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose {
@@ -193,6 +206,33 @@ fun CityFixRoot(app: CityFixApp, openImpactForm: Boolean, onImpactFormOpened: ()
         }
         is SessionState.Operator -> {
             val operatorNavController = rememberNavController()
+            val context = LocalContext.current
+            var locationGranted by remember {
+                mutableStateOf(
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                        == PackageManager.PERMISSION_GRANTED
+                )
+            }
+
+            OperatorPermissions(onLocationGranted = { locationGranted = true })
+
+            DisposableEffect(locationGranted) {
+                val serviceIntent = Intent(context, ProximityService::class.java)
+                if (locationGranted) ContextCompat.startForegroundService(context, serviceIntent)
+                onDispose { context.stopService(serviceIntent) }
+            }
+
+            LaunchedEffect(state.profile.id) {
+                RealtimeNotifier(app).run(state.profile.id, true)
+            }
+
+            LaunchedEffect(openIncidentId) {
+                if (openIncidentId != null) {
+                    operatorNavController.navigate(IncidentDetailRoute(openIncidentId))
+                    onIncidentOpened()
+                }
+            }
+
             NavHost(
                 navController = operatorNavController,
                 startDestination = OperatorIncidentsRoute

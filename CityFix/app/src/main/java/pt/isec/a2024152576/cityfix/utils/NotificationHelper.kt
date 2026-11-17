@@ -5,15 +5,26 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import pt.isec.a2024152576.cityfix.MainActivity
 import pt.isec.a2024152576.cityfix.R
 
 object NotificationHelper {
     const val CHANNEL_IMPACT = "impact"
+    const val CHANNEL_STATUS = "status"
+    const val CHANNEL_MESSAGES = "messages"
+    const val CHANNEL_PROXIMITY = "proximity"
+    const val CHANNEL_SERVICE = "service"
+
+    const val STATUS_OFFSET = 100_000
+    const val MESSAGE_OFFSET = 200_000
+    const val PROXIMITY_OFFSET = 300_000
+    const val SERVICE_ID = 10
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -26,6 +37,71 @@ object NotificationHelper {
         )
         impact.description = context.getString(R.string.impact_channel_description)
         manager.createNotificationChannel(impact)
+
+        val status = NotificationChannel(
+            CHANNEL_STATUS,
+            context.getString(R.string.notif_channel_status),
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        status.description = context.getString(R.string.notif_channel_status_description)
+        manager.createNotificationChannel(status)
+
+        val messages = NotificationChannel(
+            CHANNEL_MESSAGES,
+            context.getString(R.string.notif_channel_messages),
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        messages.description = context.getString(R.string.notif_channel_messages_description)
+        manager.createNotificationChannel(messages)
+
+        val proximity = NotificationChannel(
+            CHANNEL_PROXIMITY,
+            context.getString(R.string.notif_channel_proximity),
+            NotificationManager.IMPORTANCE_HIGH
+        )
+        proximity.description = context.getString(R.string.notif_channel_proximity_description)
+        manager.createNotificationChannel(proximity)
+
+        val service = NotificationChannel(
+            CHANNEL_SERVICE,
+            context.getString(R.string.proximity_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        )
+        service.description = context.getString(R.string.proximity_channel_description)
+        manager.createNotificationChannel(service)
+    }
+
+    fun incidentIntent(context: Context, incidentId: Long): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            putExtra("incidentId", incidentId)
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            incidentId.toInt(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+
+    fun serviceNotification(context: Context): android.app.Notification {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        return NotificationCompat.Builder(context, CHANNEL_SERVICE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.proximity_service_title))
+            .setContentText(context.getString(R.string.proximity_service_text))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(pendingIntent)
+            .setOngoing(true)
+            .build()
     }
 
     fun notify(

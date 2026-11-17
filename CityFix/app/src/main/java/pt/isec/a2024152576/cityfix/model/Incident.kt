@@ -199,3 +199,20 @@ enum class IncidentFilter(val statuses: Set<IncidentStatus>) {
         val operator = listOf(ALL, OPEN, INFO_REQUEST, IN_PROGRESS)
     }
 }
+
+@Serializable
+data class IncidentRow(
+    val id: Long,
+    val status: IncidentStatus,
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    @SerialName("operator_near_at") val operatorNearAt: String? = null
+)
+
+@Serializable
+data class MessageRecord(
+    val id: Long,
+    @SerialName("incident_id") val incidentId: Long,
+    @SerialName("sender_id") val senderId: String,
+    val body: String
+)

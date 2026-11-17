@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -71,6 +72,13 @@ fun IncidentDetailDestination(
         factory = factoryOf { IncidentDetailViewModel(incidentId, view, app.incidentRepository, app.mediaRepository) }
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(incidentId) {
+        app.openIncidentId = incidentId
+        onPauseOrDispose {
+            if (app.openIncidentId == incidentId) app.openIncidentId = null
+        }
+    }
 
     IncidentDetailScreen(
         state = state,
