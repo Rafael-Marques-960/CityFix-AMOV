@@ -9,6 +9,7 @@ import com.google.android.gms.location.Priority
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 class LocationRepository(context: Context) {
@@ -17,8 +18,14 @@ class LocationRepository(context: Context) {
 
     @SuppressLint("MissingPermission")
     suspend fun current(): Location? = try {
-        client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).await()
-            ?: client.lastLocation.await()
+        val cached = client.lastLocation.await()
+        if (cached != null && System.currentTimeMillis() - cached.time < 5 * 60 * 1000L) {
+            cached
+        } else {
+            withTimeoutOrNull(2500L) {
+                client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null).await()
+            } ?: cached
+        }
     } catch (e: Exception) {
         null
     }
