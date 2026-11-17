@@ -147,8 +147,9 @@ fun DashboardScreen(
                                 latitude = GeoUtils.CENTER_LAT,
                                 longitude = GeoUtils.CENTER_LNG,
                                 zoom = ZOOM_CITY,
-                                showMarker = state.nearbyMarkers.isEmpty(),
+                                showMarker = !isAnonymous && state.nearbyMarkers.isEmpty(),
                                 markers = state.nearbyMarkers,
+                                useAreaCircles = isAnonymous,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -214,8 +215,9 @@ fun DashboardScreen(
                             latitude = GeoUtils.CENTER_LAT,
                             longitude = GeoUtils.CENTER_LNG,
                             zoom = ZOOM_CITY,
-                            showMarker = state.nearbyMarkers.isEmpty(),
+                            showMarker = !isAnonymous && state.nearbyMarkers.isEmpty(),
                             markers = state.nearbyMarkers,
+                            useAreaCircles = isAnonymous,
                             modifier = Modifier.fillMaxSize()
                         )
                     }

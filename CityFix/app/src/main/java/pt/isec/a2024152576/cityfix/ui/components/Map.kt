@@ -114,6 +114,7 @@ fun OsmMap(
     showMarker: Boolean = true,
     insideScroll: Boolean = true,
     markers: List<Pair<Double, Double>> = emptyList(),
+    useAreaCircles: Boolean = false,
     onPick: ((latitude: Double, longitude: Double) -> Unit)? = null
 ) {
     val currentOnPick by rememberUpdatedState(onPick)
@@ -155,16 +156,29 @@ fun OsmMap(
                 map.controller.setCenter(position)
                 map.tag = position
             }
-            map.overlays.removeAll { it is Marker }
+            map.overlays.removeAll { it is Marker || it is org.osmdroid.views.overlay.Polygon }
             val pinDrawable = ContextCompat.getDrawable(map.context, R.drawable.ic_map_pin)
             if (markers.isNotEmpty()) {
-                markers.forEach { (lat, lng) ->
-                    map.overlays.add(Marker(map).apply {
-                        this.position = GeoPoint(lat, lng)
-                        icon = pinDrawable
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                        setInfoWindow(null)
-                    })
+                if (useAreaCircles) {
+                    markers.forEach { (lat, lng) ->
+                        map.overlays.add(org.osmdroid.views.overlay.Polygon(map).apply {
+                            points = org.osmdroid.views.overlay.Polygon.pointsAsCircle(GeoPoint(lat, lng), 400.0)
+                            fillPaint.color = 0x33006A60
+                            outlinePaint.color = 0xFF006A60.toInt()
+                            outlinePaint.strokeWidth = 3f
+                            outlinePaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f, 8f), 0f)
+                            setInfoWindow(null)
+                        })
+                    }
+                } else {
+                    markers.forEach { (lat, lng) ->
+                        map.overlays.add(Marker(map).apply {
+                            this.position = GeoPoint(lat, lng)
+                            icon = pinDrawable
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                            setInfoWindow(null)
+                        })
+                    }
                 }
             } else if (showMarker) {
                 map.overlays.add(Marker(map).apply {
