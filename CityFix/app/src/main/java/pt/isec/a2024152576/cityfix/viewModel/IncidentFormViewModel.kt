@@ -16,7 +16,6 @@ import pt.isec.a2024152576.cityfix.data.LocationRepository
 import pt.isec.a2024152576.cityfix.data.MediaRepository
 import pt.isec.a2024152576.cityfix.data.UploadQueue
 import pt.isec.a2024152576.cityfix.model.Category
-import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.model.PendingIncident
 import pt.isec.a2024152576.cityfix.model.PickedMedia
 import pt.isec.a2024152576.cityfix.model.Situation
@@ -38,7 +37,8 @@ data class IncidentFormUiState(
     @StringRes val formError: Int? = null,
     val submittedId: Long? = null,
     val joinedGroup: Boolean = false,
-    val queued: Boolean = false
+    val queued: Boolean = false,
+    val offline: Boolean = false
 ) {
     val isValid: Boolean
         get() = category != null && situation != null && description.isNotBlank() &&
@@ -124,7 +124,7 @@ class IncidentFormViewModel(
         if (!current.isValid) return
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, formError = null, submittedId = null, queued = false) }
+            _state.update { it.copy(isLoading = true, formError = null, submittedId = null, queued = false, offline = false) }
             val params = SubmitIncidentParams(
                 categoryId = current.category!!.id,
                 situation = current.situation!!,
@@ -133,33 +133,8 @@ class IncidentFormViewModel(
                 latitude = current.latitude!!,
                 longitude = current.longitude!!
             )
-            if (!uploadQueue.isOnline()) {
-                queue(PendingIncident(params, current.media))
-                return@launch
-            }
-            val id = incidentRepository.submit(params).getOrElse {
-                if (!uploadQueue.isOnline()) {
-                    queue(PendingIncident(params, current.media))
-                } else {
-                    _state.update { it.copy(isLoading = false, formError = R.string.error_submit_incident) }
-                }
-                return@launch
-            }
-            mediaRepository.upload(id, current.media)
-                .onSuccess {
-                    current.media.forEach { mediaRepository.delete(it) }
-                    val joined = incidentRepository.incident(id, IncidentView.CITIZEN)
-                        .getOrNull()
-                        ?.let { it.authorCount > 1 }
-                        ?: false
-                    _state.update { it.copy(isLoading = false, submittedId = id, joinedGroup = joined) }
-                }
-                .onFailure { queue(PendingIncident(params, current.media, id)) }
+            uploadQueue.enqueue(PendingIncident(params, current.media))
+            _state.update { it.copy(isLoading = false, queued = true, offline = !uploadQueue.isOnline()) }
         }
-    }
-
-    private fun queue(pending: PendingIncident) {
-        uploadQueue.enqueue(pending)
-        _state.update { it.copy(isLoading = false, queued = true) }
     }
 }

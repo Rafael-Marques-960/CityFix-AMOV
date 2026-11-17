@@ -240,7 +240,7 @@
     <string name="location_search_hint">Search address or place</string>
     <string name="location_search_clear">Clear search</string>
     <string name="incident_joined_group">Joined an existing ticket in this location</string>
-    <string name="incident_pending_sync">Waiting for connection</string>
+    <string name="incident_pending_sync">Pending upload</string>
     <string name="proximity_channel_name">Proximity service</string>
     <string name="proximity_channel_description">Shown while the app watches for tickets near you</string>
     <string name="proximity_service_title">Proximity alerts active</string>
@@ -261,4 +261,11 @@
     <string name="perm_continue">Continue</string>
     <string name="perm_open_settings">Open settings</string>
     <string name="perm_not_now">Not now</string>
+    <string name="sync_sending">Sending the ticket…</string>
+    <string name="sync_channel_name">Uploads</string>
+    <string name="sync_channel_description">Ticket upload results</string>
+    <string name="sync_sent_title">Ticket #%1$d sent</string>
+    <string name="sync_sent_text">Your ticket was sent successfully</string>
+    <string name="sync_failed_title">Could not send the ticket</string>
+    <string name="sync_failed_text">The ticket could not be sent. Try again.</string>
 </resources>

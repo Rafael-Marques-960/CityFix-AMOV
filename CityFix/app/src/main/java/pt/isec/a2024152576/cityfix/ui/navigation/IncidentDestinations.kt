@@ -69,7 +69,7 @@ fun IncidentDetailDestination(
 ) {
     val viewModel: IncidentDetailViewModel = viewModel(
         viewModelStoreOwner = owner,
-        factory = factoryOf { IncidentDetailViewModel(incidentId, view, app.incidentRepository, app.mediaRepository) }
+        factory = factoryOf { IncidentDetailViewModel(incidentId, view, app.incidentRepository, app.mediaRepository, app.uploadQueue) }
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
 

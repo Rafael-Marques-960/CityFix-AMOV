@@ -8,17 +8,26 @@ import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import pt.isec.a2024152576.cityfix.model.PendingIncident
+import pt.isec.a2024152576.cityfix.model.PickedMedia
+import pt.isec.a2024152576.cityfix.workers.ProofUploadWorker
 import pt.isec.a2024152576.cityfix.workers.UploadWorker
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 class UploadQueue(private val context: Context) {
+
+    companion object {
+        const val UPLOAD_TAG = "incident_upload"
+    }
 
     fun isOnline(): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java)
@@ -36,8 +45,30 @@ class UploadQueue(private val context: Context) {
             .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .setInputData(workDataOf("file" to file.absolutePath))
+            .addTag(UPLOAD_TAG)
             .build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(file.name, ExistingWorkPolicy.KEEP, request)
     }
+
+    fun enqueueProof(incidentId: Long, media: PickedMedia): UUID {
+        val request = OneTimeWorkRequestBuilder<ProofUploadWorker>()
+            .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setInputData(
+                workDataOf(
+                    "incidentId" to incidentId,
+                    "media" to Json.encodeToString(media)
+                )
+            )
+            .build()
+        WorkManager.getInstance(context).enqueue(request)
+        return request.id
+    }
+
+    fun uploadChanges(): Flow<Unit> =
+        WorkManager.getInstance(context).getWorkInfosByTagFlow(UPLOAD_TAG).map { }
+
+    fun proofState(id: UUID): Flow<WorkInfo?> =
+        WorkManager.getInstance(context).getWorkInfoByIdFlow(id)
 }

@@ -1,5 +1,6 @@
 package pt.isec.a2024152576.cityfix.ui.screens
 
+import android.content.res.Configuration
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -8,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -51,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -198,13 +201,7 @@ private fun IncidentDetailContent(
         )
     }.joinToString(" · ")
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
+    val topBlock: @Composable ColumnScope.() -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(incident.categoryName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             StatusBadge(incident.status)
@@ -220,7 +217,9 @@ private fun IncidentDetailContent(
             MediaGallery(photos)
         }
         Text(incident.description, style = MaterialTheme.typography.bodyLarge)
+    }
 
+    val sideBlock: @Composable ColumnScope.() -> Unit = {
         if (incident.view == IncidentView.PUBLIC) {
             PublicLocation(incident)
         } else {
@@ -253,7 +252,9 @@ private fun IncidentDetailContent(
             SectionLabel(R.string.incident_proof)
             MediaGallery(proofs)
         }
+    }
 
+    val historyBlock: @Composable ColumnScope.() -> Unit = {
         if (incident.history.isNotEmpty()) {
             SectionLabel(R.string.incident_history)
             Column {
@@ -262,7 +263,9 @@ private fun IncidentDetailContent(
                 }
             }
         }
+    }
 
+    val messagesBlock: @Composable ColumnScope.() -> Unit = {
         if (state.hasMessages) {
             SectionLabel(R.string.messages)
             if (state.messages.isEmpty()) {
@@ -276,33 +279,82 @@ private fun IncidentDetailContent(
                 MessageBubble(message, isMine = message.senderId == state.userId, view = incident.view)
             }
             if (state.canWrite) {
-                MessageComposer(state.messageText, onMessageChange, onSendMessage, enabled = !state.isBusy)
+                MessageComposer(state.messageText, onMessageChange, onSendMessage, enabled = !state.isWorking)
             }
         }
+    }
 
+    val bottomBlock: @Composable ColumnScope.() -> Unit = {
         state.actionError?.let {
             Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
 
         if (state.hasMessages && state.canRequestInfo) {
-            OutlinedButton(onClick = { onOpenDialog(DetailDialog.REQUEST_INFO) }, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { onOpenDialog(DetailDialog.REQUEST_INFO) }, enabled = !state.isWorking, modifier = Modifier.fillMaxWidth()) {
                 ActionLabel(Icons.AutoMirrored.Filled.Chat, R.string.action_request_info)
             }
         }
         if (state.canStartWork) {
-            FilledTonalButton(onClick = onStartWork, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+            FilledTonalButton(onClick = onStartWork, enabled = !state.isWorking, modifier = Modifier.fillMaxWidth()) {
                 ActionLabel(Icons.Default.Schedule, R.string.action_start_work)
             }
         }
         if (state.canAddProof) {
-            Button(onClick = onResolve, enabled = state.canResolve && !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onResolve, enabled = state.canResolve && !state.isWorking, modifier = Modifier.fillMaxWidth()) {
                 ActionLabel(Icons.Default.Check, R.string.action_resolve)
             }
         }
         if (state.canReopen) {
-            OutlinedButton(onClick = { onOpenDialog(DetailDialog.REOPEN) }, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { onOpenDialog(DetailDialog.REOPEN) }, enabled = !state.isWorking, modifier = Modifier.fillMaxWidth()) {
                 ActionLabel(Icons.Default.Refresh, R.string.action_reopen)
             }
+        }
+    }
+
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    if (isLandscape) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                topBlock()
+                historyBlock()
+                bottomBlock()
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                sideBlock()
+                messagesBlock()
+            }
+        }
+    } else {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
+            topBlock()
+            sideBlock()
+            historyBlock()
+            messagesBlock()
+            bottomBlock()
         }
     }
 }
@@ -541,6 +593,48 @@ private fun HistoryItem(change: StatusChange, isLast: Boolean) {
 @Preview(showBackground = true)
 @Composable
 private fun IncidentDetailScreenPreview() {
+    CityFixTheme {
+        IncidentDetailScreen(
+            state = IncidentDetailUiState(
+                incident = IncidentDetail(
+                    id = 1,
+                    view = IncidentView.OPERATOR,
+                    categoryName = "Public roads",
+                    situation = Situation.DAMAGE,
+                    status = IncidentStatus.IN_RESOLUTION,
+                    createdAt = "2026-11-12T09:14:00Z",
+                    resolvedAt = null,
+                    description = "Large pothole in the right lane",
+                    latitude = 40.2096,
+                    longitude = -8.4195,
+                    media = emptyList(),
+                    isPrivate = false,
+                    authorCount = 2,
+                    history = listOf(
+                        StatusChange(IncidentStatus.OPEN, null, "2026-11-12T09:14:00Z"),
+                        StatusChange(IncidentStatus.IN_RESOLUTION, "Work started", "2026-11-13T08:30:00Z")
+                    ),
+                    contacts = listOf(Contact("Ana Costa", "912 345 678", "ana@email.pt"))
+                ),
+                isLoading = false
+            ),
+            onRetry = {},
+            onBackClick = {},
+            onMessageChange = {},
+            onSendMessage = {},
+            onOpenDialog = {},
+            onCloseDialog = {},
+            onConfirmDialog = {},
+            onStartWork = {},
+            onResolve = {},
+            onProofPicked = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 800, heightDp = 400)
+@Composable
+private fun IncidentDetailScreenLandscapePreview() {
     CityFixTheme {
         IncidentDetailScreen(
             state = IncidentDetailUiState(

@@ -1,11 +1,14 @@
 package pt.isec.a2024152576.cityfix.ui.screens
 
+import android.content.res.Configuration
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,15 +86,9 @@ fun IncidentFormScreen(
         },
         modifier = modifier
     ) { padding ->
-        Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-        ) {
+        val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+        val fields: @Composable ColumnScope.() -> Unit = {
             AppDropdown(
                 label = R.string.field_category,
                 options = state.categories,
@@ -125,11 +123,15 @@ fun IncidentFormScreen(
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
 
+        val mediaAndLocation: @Composable ColumnScope.() -> Unit = {
             MediaSection(state.media, onMediaPicked, onMediaRemoved)
 
             LocationPicker(state.latitude, state.longitude, onLocationSelected, onUseCurrentLocation)
+        }
 
+        val submit: @Composable ColumnScope.() -> Unit = {
             ScopeSwitch(state.visibility, onVisibilityChange)
 
             state.formError?.let {
@@ -153,6 +155,51 @@ fun IncidentFormScreen(
                 } else {
                     Text(stringResource(R.string.incident_submit))
                 }
+            }
+        }
+
+        if (isLandscape) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .imePadding()
+                    .padding(16.dp)
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    fields()
+                    submit()
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    mediaAndLocation()
+                }
+            }
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+            ) {
+                fields()
+                mediaAndLocation()
+                submit()
             }
         }
     }
@@ -213,6 +260,32 @@ private fun ScopeSwitch(visibility: Visibility, onVisibilityChange: (Visibility)
 @Preview(showBackground = true)
 @Composable
 private fun IncidentFormScreenPreview() {
+    CityFixTheme {
+        IncidentFormScreen(
+            state = IncidentFormUiState(
+                situation = Situation.DAMAGE,
+                description = "Pothole",
+                latitude = 40.2096,
+                longitude = -8.4195
+            ),
+            onCategoryChange = {},
+            onSituationChange = {},
+            onDescriptionChange = {},
+            onVisibilityChange = {},
+            onLocationSelected = { _, _ -> },
+            onUseCurrentLocation = {},
+            onSubmitClick = {},
+            onRetryCategories = {},
+            onMediaPicked = {},
+            onMediaRemoved = {},
+            onBackClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 800, heightDp = 400)
+@Composable
+private fun IncidentFormScreenLandscapePreview() {
     CityFixTheme {
         IncidentFormScreen(
             state = IncidentFormUiState(
