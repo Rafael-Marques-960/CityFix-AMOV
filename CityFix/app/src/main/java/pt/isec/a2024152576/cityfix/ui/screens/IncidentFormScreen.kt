@@ -20,8 +20,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -141,6 +144,8 @@ fun IncidentFormScreen(
                 Text(stringResource(R.string.incident_submitted, it), color = MaterialTheme.colorScheme.primary)
             }
 
+            state.duplicateId?.let { DuplicateCard(it) }
+
             Button(
                 onClick = onSubmitClick,
                 enabled = state.isValid,
@@ -200,6 +205,28 @@ fun IncidentFormScreen(
                 fields()
                 mediaAndLocation()
                 submit()
+            }
+        }
+    }
+}
+
+@Composable
+private fun DuplicateCard(id: Long) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Icon(Icons.Default.Info, contentDescription = null)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.incident_duplicate_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.incident_duplicate_text, id), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

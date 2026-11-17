@@ -268,4 +268,6 @@
     <string name="sync_sent_text">Your ticket was sent successfully</string>
     <string name="sync_failed_title">Could not send the ticket</string>
     <string name="sync_failed_text">The ticket could not be sent. Try again.</string>
+    <string name="incident_duplicate_title">A matching ticket already exists here</string>
+    <string name="incident_duplicate_text">There is a ticket #%1$d with the same category and situation within 10 m. When you submit, your report joins it as a group ticket.</string>
 </resources>

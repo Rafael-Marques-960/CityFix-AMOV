@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +40,8 @@ data class IncidentFormUiState(
     val submittedId: Long? = null,
     val joinedGroup: Boolean = false,
     val queued: Boolean = false,
-    val offline: Boolean = false
+    val offline: Boolean = false,
+    val duplicateId: Long? = null
 ) {
     val isValid: Boolean
         get() = category != null && situation != null && description.isNotBlank() &&
@@ -57,6 +60,8 @@ class IncidentFormViewModel(
     companion object {
         const val PAVEMENT_CATEGORY = "Public roads"
     }
+
+    private var duplicateJob: Job? = null
 
     private val _state = MutableStateFlow(IncidentFormUiState())
     val state: StateFlow<IncidentFormUiState> = _state.asStateFlow()
@@ -80,22 +85,54 @@ class IncidentFormViewModel(
                             it.copy(categories = list, formError = null)
                         }
                     }
+                    checkDuplicate()
                 }
                 .onFailure { _state.update { it.copy(formError = R.string.error_load_categories) } }
         }
     }
 
-    fun onCategoryChange(category: Category) = _state.update { it.copy(category = category) }
+    fun onCategoryChange(category: Category) {
+        _state.update { it.copy(category = category) }
+        checkDuplicate()
+    }
 
-    fun onSituationChange(situation: Situation) = _state.update { it.copy(situation = situation) }
+    fun onSituationChange(situation: Situation) {
+        _state.update { it.copy(situation = situation) }
+        checkDuplicate()
+    }
 
     fun onDescriptionChange(value: String) =
         _state.update { it.copy(description = value, descriptionError = Validators.required(value)) }
 
-    fun onVisibilityChange(visibility: Visibility) = _state.update { it.copy(visibility = visibility) }
+    fun onVisibilityChange(visibility: Visibility) {
+        _state.update { it.copy(visibility = visibility) }
+        checkDuplicate()
+    }
 
-    fun onLocationSelected(latitude: Double, longitude: Double) =
+    fun onLocationSelected(latitude: Double, longitude: Double) {
         _state.update { it.copy(latitude = latitude, longitude = longitude) }
+        checkDuplicate()
+    }
+
+    private fun checkDuplicate() {
+        duplicateJob?.cancel()
+        val current = _state.value
+        val category = current.category
+        val situation = current.situation
+        val latitude = current.latitude
+        val longitude = current.longitude
+        if (current.visibility != Visibility.PUBLIC || category == null || situation == null ||
+            latitude == null || longitude == null
+        ) {
+            _state.update { it.copy(duplicateId = null) }
+            return
+        }
+        duplicateJob = viewModelScope.launch {
+            delay(400)
+            val id = incidentRepository.findDuplicate(category.id, situation, latitude, longitude).getOrNull()
+            _state.update { it.copy(duplicateId = id) }
+        }
+    }
 
     fun useCurrentLocation() {
         viewModelScope.launch {

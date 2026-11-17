@@ -266,4 +266,6 @@
     <string name="sync_sent_text">A sua ocorrência foi enviada com sucesso</string>
     <string name="sync_failed_title">Não foi possível enviar a ocorrência</string>
     <string name="sync_failed_text">Não foi possível enviar a ocorrência. Tente novamente.</string>
+    <string name="incident_duplicate_title">Já existe uma ocorrência igual aqui</string>
+    <string name="incident_duplicate_text">Há uma ocorrência #%1$d com a mesma categoria e situação a menos de 10 m. Ao submeter, a sua participação junta-se a ela como ocorrência de grupo.</string>
 </resources>
