@@ -155,7 +155,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
         val uid = currentUserId() ?: return@withContext Result.failure(IllegalStateException("No active session"))
         runCatching {
             val bucket = supabase.storage.from("incidents")
-            val path = "avatars/$uid/avatar_${System.currentTimeMillis()}.jpg"
+            val path = "$uid/avatar_${System.currentTimeMillis()}.jpg"
             bucket.upload(path, bytes) { upsert = false }
             bucket.publicUrl(path)
         }

@@ -106,7 +106,10 @@ fun CityFixRoot(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(text = stringResource(R.string.session_pending_message, state.profile.name))
-                Button(onClick = sessionViewModel::signOut) {
+                Button(onClick = {
+                    authViewModel.clearLoginState()
+                    sessionViewModel.signOut()
+                }) {
                     Text(stringResource(R.string.logout))
                 }
             }
@@ -118,7 +121,10 @@ fun CityFixRoot(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(text = stringResource(R.string.session_rejected_message))
-                Button(onClick = sessionViewModel::signOut) {
+                Button(onClick = {
+                    authViewModel.clearLoginState()
+                    sessionViewModel.signOut()
+                }) {
                     Text(stringResource(R.string.logout))
                 }
             }
@@ -154,6 +160,7 @@ fun CityFixRoot(
                 onResend = if (isEmailMfa) authViewModel::resendEmailOtp else ({}),
                 onBackClick = {
                     authViewModel.clearOtp()
+                    authViewModel.clearLoginState()
                     sessionViewModel.signOut()
                 }
             )
@@ -263,7 +270,14 @@ fun CityFixRoot(
                 navController = citizenNavController,
                 startDestination = MyIncidentsRoute
             ) {
-                citizenGraph(app = app, navController = citizenNavController, onSignOut = sessionViewModel::signOut)
+                citizenGraph(
+                    app = app,
+                    navController = citizenNavController,
+                    onSignOut = {
+                        authViewModel.clearLoginState()
+                        sessionViewModel.signOut()
+                    }
+                )
             }
         }
         is SessionState.Operator -> {
@@ -299,7 +313,14 @@ fun CityFixRoot(
                 navController = operatorNavController,
                 startDestination = OperatorIncidentsRoute
             ) {
-                operatorGraph(app = app, navController = operatorNavController, onSignOut = sessionViewModel::signOut)
+                operatorGraph(
+                    app = app,
+                    navController = operatorNavController,
+                    onSignOut = {
+                        authViewModel.clearLoginState()
+                        sessionViewModel.signOut()
+                    }
+                )
             }
         }
         else -> {

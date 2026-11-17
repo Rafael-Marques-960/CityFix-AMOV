@@ -96,11 +96,15 @@ class AuthViewModel(
             _loginState.update { it.copy(isLoading = true, formError = null) }
             val result = authRepository.signIn(current.email, current.password)
             result.onSuccess {
-                _loginState.update { it.copy(isLoading = false, isSuccess = true) }
+                _loginState.value = LoginUiState(isSuccess = true)
             }.onFailure {
                 _loginState.update { it.copy(isLoading = false, formError = R.string.error_login_failed) }
             }
         }
+    }
+
+    fun clearLoginState() {
+        _loginState.value = LoginUiState()
     }
 
     fun initRegister(type: ProfileType) {
