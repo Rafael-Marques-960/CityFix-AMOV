@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pt.isec.a2024152576.cityfix.data.IncidentRepository
+import pt.isec.a2024152576.cityfix.utils.GeoUtils
 
 data class DashboardUiState(
     val totalTickets: Int = 0,
@@ -35,7 +36,7 @@ class DashboardViewModel(
             _state.update { it.copy(isLoading = true, error = null) }
             val nearby = incidentRepository.publicIncidents()
                 .getOrDefault(emptyList())
-                .filter { it.status.active }
+                .filter { it.status.active && GeoUtils.isInsideMunicipality(it.latitude, it.longitude) }
                 .map { it.latitude to it.longitude }
             incidentRepository.dashboardStats().fold(
                 onSuccess = { stats ->
