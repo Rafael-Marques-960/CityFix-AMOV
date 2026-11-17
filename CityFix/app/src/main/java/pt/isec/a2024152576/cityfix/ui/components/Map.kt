@@ -203,6 +203,7 @@ fun ReadOnlyFullScreenMap(
     zoom: Double = ZOOM_CITY,
     showMarker: Boolean = false,
     markers: List<Pair<Double, Double>> = emptyList(),
+    useAreaCircles: Boolean = false,
     onClose: () -> Unit
 ) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -226,6 +227,7 @@ fun ReadOnlyFullScreenMap(
                     showMarker = showMarker,
                     insideScroll = false,
                     markers = markers,
+                    useAreaCircles = useAreaCircles,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
