@@ -29,10 +29,10 @@ class ValidatorsTest {
     fun operatorEmailValidation() {
         assertNotNull(Validators.operatorEmail(""))
         assertNotNull(Validators.operatorEmail("invalido"))
-        assertNotNull(Validators.operatorEmail("operador@gmail.com"))
-        assertNotNull(Validators.operatorEmail("operador@isec.pt"))
+        assertNull(Validators.operatorEmail("operador@gmail.com"))
+        assertNull(Validators.operatorEmail("operador@outlook.com"))
+        assertNull(Validators.operatorEmail("operador@isec.pt"))
         assertNull(Validators.operatorEmail("operador@cm-coimbra.pt"))
-        assertNull(Validators.operatorEmail("servicos.urbanos@cm-coimbra.pt"))
     }
 
     @Test

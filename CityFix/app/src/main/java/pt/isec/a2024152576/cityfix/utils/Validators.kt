@@ -23,12 +23,7 @@ object Validators {
     }
 
     @StringRes
-    fun operatorEmail(value: String): Int? {
-        val baseError = email(value)
-        if (baseError != null) return baseError
-        val domain = value.trim().substringAfter("@").lowercase()
-        return if (domain == "cm-coimbra.pt") null else R.string.error_email_domain
-    }
+    fun operatorEmail(value: String): Int? = email(value)
 
     @StringRes
     fun phone(value: String): Int? {
