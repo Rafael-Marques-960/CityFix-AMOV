@@ -75,8 +75,31 @@ class ProfileViewModel(
         _state.update { it.copy(phone = phone, phoneError = null, isSaveSuccess = false) }
     }
 
-    fun onPhotoPicked(uri: Uri) {
-        _state.update { it.copy(localPhotoUri = uri, isSaveSuccess = false) }
+    fun onPhotoPicked(uri: Uri, photoBytes: ByteArray) {
+        _state.update { it.copy(localPhotoUri = uri, isSaving = true, errorRes = null, isSaveSuccess = false) }
+        viewModelScope.launch {
+            authRepository.uploadAvatar(photoBytes).onSuccess { uploadedUrl ->
+                val current = _state.value
+                authRepository.updateProfile(
+                    phone = current.phone.trim(),
+                    photoUrl = uploadedUrl,
+                    impactDetection = current.impactDetection
+                ).onSuccess {
+                    _state.update {
+                        it.copy(
+                            isSaving = false,
+                            photoUrl = uploadedUrl,
+                            localPhotoUri = null,
+                            isSaveSuccess = true
+                        )
+                    }
+                }.onFailure {
+                    _state.update { it.copy(isSaving = false, errorRes = R.string.error_save_profile) }
+                }
+            }.onFailure {
+                _state.update { it.copy(isSaving = false, errorRes = R.string.error_upload_avatar) }
+            }
+        }
     }
 
     fun onImpactDetectionChange(enabled: Boolean) {
@@ -91,7 +114,7 @@ class ProfileViewModel(
         }
     }
 
-    fun saveProfile(photoBytes: ByteArray? = null) {
+    fun saveProfile() {
         val currentPhone = _state.value.phone.trim()
         val phoneErr = Validators.phone(currentPhone)
         if (phoneErr != null) {
@@ -102,20 +125,9 @@ class ProfileViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isSaving = true, errorRes = null, isSaveSuccess = false) }
 
-            var finalPhotoUrl = _state.value.photoUrl
-            if (photoBytes != null) {
-                val uploadResult = authRepository.uploadAvatar(photoBytes)
-                uploadResult.onSuccess { uploadedUrl ->
-                    finalPhotoUrl = uploadedUrl
-                }.onFailure {
-                    _state.update { s -> s.copy(isSaving = false, errorRes = R.string.error_upload_avatar) }
-                    return@launch
-                }
-            }
-
             val result = authRepository.updateProfile(
                 phone = currentPhone,
-                photoUrl = finalPhotoUrl,
+                photoUrl = _state.value.photoUrl,
                 impactDetection = _state.value.impactDetection
             )
 
@@ -123,7 +135,6 @@ class ProfileViewModel(
                 _state.update {
                     it.copy(
                         isSaving = false,
-                        photoUrl = finalPhotoUrl,
                         localPhotoUri = null,
                         isSaveSuccess = true
                     )

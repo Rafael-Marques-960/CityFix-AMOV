@@ -50,7 +50,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,15 +79,16 @@ import pt.isec.a2024152576.cityfix.viewmodel.ProfileUiState
 fun ProfileScreen(
     state: ProfileUiState,
     onPhoneChange: (String) -> Unit,
-    onPhotoPicked: (Uri) -> Unit,
+    onPhotoPicked: (Uri, ByteArray) -> Unit,
     onImpactDetectionChange: (Boolean) -> Unit,
     onMfaToggle: () -> Unit,
-    onSaveClick: (ByteArray?) -> Unit,
+    onSaveClick: () -> Unit,
     onSignOutClick: () -> Unit,
     onBackClick: () -> Unit,
     bottomBar: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var locationLabel by remember { mutableStateOf("Coimbra") }
 
     LaunchedEffect(state.latitude, state.longitude) {
@@ -98,7 +103,18 @@ fun ProfileScreen(
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null) onPhotoPicked(uri)
+        if (uri != null) {
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        ImageUtils.scaledJpeg(context, uri, ImageUtils.FULL_SIZE, 80)
+                    }.getOrNull()
+                }
+                if (bytes != null) {
+                    onPhotoPicked(uri, bytes)
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -290,14 +306,7 @@ fun ProfileScreen(
             }
 
             Button(
-                onClick = {
-                    val bytes = state.localPhotoUri?.let {
-                        runCatching {
-                            ImageUtils.scaledJpeg(context, it, ImageUtils.FULL_SIZE, 80)
-                        }.getOrNull()
-                    }
-                    onSaveClick(bytes)
-                },
+                onClick = onSaveClick,
                 enabled = !state.isSaving,
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
@@ -376,7 +385,7 @@ private fun ProfileScreenPreview() {
                 phone = "963008987"
             ),
             onPhoneChange = {},
-            onPhotoPicked = {},
+            onPhotoPicked = { _, _ -> },
             onImpactDetectionChange = {},
             onMfaToggle = {},
             onSaveClick = {},
