@@ -224,6 +224,22 @@ class IncidentRepository(
 
     fun currentUserId(): String? = supabase.auth.currentUserOrNull()?.id
 
+    suspend fun isAuthor(incidentId: Long): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentUserId() ?: return@withContext false
+        runCatching {
+            supabase.postgrest.from("incident_reports")
+                .select(Columns.raw("incident_id")) {
+                    filter {
+                        eq("incident_id", incidentId)
+                        eq("profile_id", uid)
+                    }
+                    limit(1)
+                }
+                .decodeList<kotlinx.serialization.json.JsonObject>()
+                .isNotEmpty()
+        }.getOrDefault(false)
+    }
+
     suspend fun messages(incidentId: Long): Result<List<Message>> = withContext(Dispatchers.IO) {
         val key = "messages_$incidentId"
         val result = runCatching {

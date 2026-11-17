@@ -86,30 +86,43 @@ class IncidentDetailViewModel(
 
     private val _state = MutableStateFlow(IncidentDetailUiState(userId = incidentRepository.currentUserId()))
     val state: StateFlow<IncidentDetailUiState> = _state.asStateFlow()
+    private var subscribed = false
 
     init {
-        refresh()
         if (view != IncidentView.PUBLIC) {
-            loadMessages()
-            viewModelScope.launch {
-                incidentRepository.newMessages(incidentId).catch { }.collect { message ->
-                    _state.update { state ->
-                        if (state.messages.any { it.id == message.id }) state
-                        else state.copy(messages = state.messages + message)
-                    }
+            subscribeMessagesAndUpdates()
+        }
+        refresh()
+    }
+
+    private fun subscribeMessagesAndUpdates() {
+        if (subscribed) return
+        subscribed = true
+        loadMessages()
+        viewModelScope.launch {
+            incidentRepository.newMessages(incidentId).catch { }.collect { message ->
+                _state.update { state ->
+                    if (state.messages.any { it.id == message.id }) state
+                    else state.copy(messages = state.messages + message)
                 }
             }
-            viewModelScope.launch {
-                incidentRepository.incidentUpdates(incidentId).catch { }.collect { refresh() }
-            }
+        }
+        viewModelScope.launch {
+            incidentRepository.incidentUpdates(incidentId).catch { }.collect { refresh() }
         }
     }
 
     fun refresh() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
-            val result = if (view == IncidentView.PUBLIC) incidentRepository.publicIncident(incidentId)
-            else incidentRepository.incident(incidentId, view)
+            val effectiveView = if (view == IncidentView.PUBLIC && incidentRepository.isAuthor(incidentId)) {
+                subscribeMessagesAndUpdates()
+                IncidentView.CITIZEN
+            } else {
+                view
+            }
+            val result = if (effectiveView == IncidentView.PUBLIC) incidentRepository.publicIncident(incidentId)
+            else incidentRepository.incident(incidentId, effectiveView)
             result
                 .onSuccess { detail -> _state.update { it.copy(incident = detail, isLoading = false) } }
                 .onFailure { _state.update { it.copy(isLoading = false, error = R.string.error_load_incident) } }
