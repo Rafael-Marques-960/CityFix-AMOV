@@ -142,14 +142,16 @@ fun NavGraphBuilder.operatorGraph(
         val error by authViewModel.mfaError.collectAsStateWithLifecycle()
 
         LaunchedEffect(Unit) {
-            authViewModel.startMfaEnroll()
+            if (secretKey.isBlank()) {
+                authViewModel.startMfaEnroll()
+            }
         }
 
         val ctx = androidx.compose.ui.platform.LocalContext.current
         MfaEnrollScreen(
             secretKey = secretKey,
             isLoading = isLoading,
-            errorMessage = error,
+            errorMessage = resolveErrorMessage(error),
             onConfirmEnroll = { code ->
                 authViewModel.confirmMfaEnroll(code) {
                     android.widget.Toast.makeText(

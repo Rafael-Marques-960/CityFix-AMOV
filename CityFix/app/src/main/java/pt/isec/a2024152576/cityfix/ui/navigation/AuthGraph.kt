@@ -15,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +47,13 @@ import pt.isec.a2024152576.cityfix.utils.GeoUtils
 import pt.isec.a2024152576.cityfix.utils.factoryOf
 import pt.isec.a2024152576.cityfix.viewmodel.AuthViewModel
 import pt.isec.a2024152576.cityfix.viewmodel.DashboardViewModel
+
+@Composable
+fun resolveErrorMessage(error: Any?): String? = when (error) {
+    is Int -> stringResource(error)
+    is String -> error
+    else -> null
+}
 
 fun NavGraphBuilder.authGraph(
     navController: NavController,
@@ -117,7 +125,9 @@ fun NavGraphBuilder.authGraph(
         val coroutineScope = rememberCoroutineScope()
 
         LaunchedEffect(route.profileType) {
-            authViewModel.initRegister(route.profileType)
+            if (state.profileType != route.profileType) {
+                authViewModel.initRegister(route.profileType)
+            }
         }
 
         LaunchedEffect(state.isSuccess) {
@@ -199,13 +209,15 @@ fun NavGraphBuilder.authGraph(
         val error by authViewModel.mfaError.collectAsStateWithLifecycle()
 
         LaunchedEffect(Unit) {
-            authViewModel.startMfaEnroll()
+            if (secretKey.isBlank()) {
+                authViewModel.startMfaEnroll()
+            }
         }
 
         MfaEnrollScreen(
             secretKey = secretKey,
             isLoading = isLoading,
-            errorMessage = error,
+            errorMessage = resolveErrorMessage(error),
             onConfirmEnroll = { code ->
                 authViewModel.confirmMfaEnroll(code) {
                     navController.popBackStack()
