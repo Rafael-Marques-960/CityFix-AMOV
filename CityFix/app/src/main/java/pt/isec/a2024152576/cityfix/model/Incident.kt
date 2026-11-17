@@ -196,9 +196,9 @@ enum class IncidentFilter(val statuses: Set<IncidentStatus>) {
     RESOLVED(setOf(IncidentStatus.RESOLVED, IncidentStatus.CLOSED));
 
     companion object {
-        val citizen = listOf(ALL, OPEN, IN_PROGRESS, RESOLVED)
+        val citizen = listOf(ALL, OPEN, INFO_REQUEST, IN_PROGRESS, RESOLVED)
         val public = listOf(ALL, OPEN, IN_PROGRESS, INFO_REQUEST)
-        val operator = listOf(ALL, OPEN, INFO_REQUEST, IN_PROGRESS)
+        val operator = listOf(ALL, OPEN, INFO_REQUEST, IN_PROGRESS, RESOLVED)
     }
 }
 

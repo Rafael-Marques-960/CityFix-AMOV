@@ -1,5 +1,6 @@
 package pt.isec.a2024152576.cityfix.data
 
+import android.content.Context
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import io.github.jan.supabase.SupabaseClient
@@ -45,6 +46,8 @@ import pt.isec.a2024152576.cityfix.model.SubmitIncidentParams
 import pt.isec.a2024152576.cityfix.model.Visibility
 import pt.isec.a2024152576.cityfix.model.toDetail
 import pt.isec.a2024152576.cityfix.model.toSummary
+import pt.isec.a2024152576.cityfix.utils.ClosureScheduler
+import pt.isec.a2024152576.cityfix.utils.NotificationHelper
 import java.io.File
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -52,8 +55,11 @@ import kotlin.time.ExperimentalTime
 class IncidentRepository(
     private val supabase: SupabaseClient,
     private val cache: JsonCache? = null,
-    private val pendingFolder: File? = null
+    private val pendingFolder: File? = null,
+    private val context: Context? = null
 ) {
+    private val appContext: Context?
+        get() = context ?: NotificationHelper.appContext
 
     suspend fun submit(params: SubmitIncidentParams): Result<Long> = withContext(Dispatchers.IO) {
         runCatching {
@@ -105,6 +111,17 @@ class IncidentRepository(
                     order("created_at", Order.DESCENDING)
                 }
                 .decodeList<Incident>()
+                .also { incidents ->
+                    appContext?.let { ctx ->
+                        for (incident in incidents) {
+                            if (incident.status == IncidentStatus.RESOLVED && incident.resolvedAt != null) {
+                                ClosureScheduler.schedule(ctx, incident.id, incident.resolvedAt)
+                            } else {
+                                ClosureScheduler.cancel(ctx, incident.id)
+                            }
+                        }
+                    }
+                }
                 .map { it.toSummary() }
         }
         result.fold(
@@ -246,6 +263,9 @@ class IncidentRepository(
                 supabase.postgrest.from("incidents").update(StatusUpdate(status, note?.trim())) {
                     filter { eq("id", incidentId) }
                 }
+                if (status != IncidentStatus.RESOLVED) {
+                    appContext?.let { ClosureScheduler.cancel(it, incidentId) }
+                }
                 Unit
             }
         }
@@ -315,16 +335,26 @@ class IncidentRepository(
     @Serializable
     data class DashboardStatsDto(
         val total: Int = 0,
-        @SerialName("active_pct") val activePct: Double = 0.0,
+        @SerialName("active_pct") private val _activePct: Double? = null,
         @SerialName("avg_resolution_hours") val avgResolutionHours: Double? = null
-    )
+    ) {
+        val activePct: Double
+            get() = _activePct ?: 0.0
+    }
 
     suspend fun dashboardStats(): Result<DashboardStatsDto> = withContext(Dispatchers.IO) {
-        runCatching {
+        val result = runCatching {
             supabase.postgrest.rpc("dashboard_stats")
                 .decodeList<DashboardStatsDto>()
                 .firstOrNull() ?: DashboardStatsDto()
         }
+        result.onSuccess { cache?.write("dashboard_stats", DashboardStatsDto.serializer(), it) }
+        if (result.isFailure) {
+            cache?.read("dashboard_stats", DashboardStatsDto.serializer())?.let {
+                return@withContext Result.success(it)
+            }
+        }
+        result
     }
 
     suspend fun updateStatus(id: Long, status: pt.isec.a2024152576.cityfix.model.IncidentStatus): Result<Unit> = withContext(Dispatchers.IO) {

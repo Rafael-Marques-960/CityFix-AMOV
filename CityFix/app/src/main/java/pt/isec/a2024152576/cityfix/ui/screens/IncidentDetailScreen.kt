@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +16,12 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,13 +56,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -71,6 +73,7 @@ import pt.isec.a2024152576.cityfix.model.StatusChange
 import pt.isec.a2024152576.cityfix.ui.color
 import pt.isec.a2024152576.cityfix.ui.components.MediaGallery
 import pt.isec.a2024152576.cityfix.ui.components.OsmMap
+import pt.isec.a2024152576.cityfix.ui.components.ReadOnlyFullScreenMap
 import pt.isec.a2024152576.cityfix.ui.components.SectionLabel
 import pt.isec.a2024152576.cityfix.ui.components.StatusBadge
 import pt.isec.a2024152576.cityfix.ui.components.ZOOM_CITY
@@ -455,7 +458,11 @@ private fun MessageComposer(text: String, onTextChange: (String) -> Unit, onSend
 }
 
 @Composable
-private fun DetailCard(@StringRes title: Int, content: @Composable () -> Unit) {
+private fun DetailCard(
+    @StringRes title: Int,
+    action: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -463,7 +470,10 @@ private fun DetailCard(@StringRes title: Int, content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel(title)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel(title, Modifier.weight(1f))
+                action?.invoke()
+            }
             content()
         }
     }
@@ -501,24 +511,31 @@ private fun ClosingNotice(resolvedAt: String) {
 
 @Composable
 private fun PublicLocation(incident: IncidentDetail) {
-    val circleColor = MaterialTheme.colorScheme.primary
-    DetailCard(R.string.location_approximate) {
-        Box(contentAlignment = Alignment.Center) {
-            OsmMap(
-                latitude = incident.latitude,
-                longitude = incident.longitude,
-                zoom = ZOOM_CITY,
-                showMarker = false,
-                modifier = Modifier.fillMaxWidth().height(150.dp)
-            )
-            Canvas(Modifier.size(96.dp).clearAndSetSemantics { }) {
-                drawCircle(color = circleColor.copy(alpha = 0.2f))
-                drawCircle(
-                    color = circleColor,
-                    style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
-                )
+    var mapExpanded by rememberSaveable { mutableStateOf(false) }
+    val markers = listOf(incident.latitude to incident.longitude)
+    DetailCard(
+        title = R.string.location_approximate,
+        action = {
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                IconButton(onClick = { mapExpanded = true }, modifier = Modifier.requiredSize(48.dp)) {
+                    Icon(
+                        Icons.Default.OpenInFull,
+                        contentDescription = stringResource(R.string.map_expand),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
+    ) {
+        OsmMap(
+            latitude = incident.latitude,
+            longitude = incident.longitude,
+            zoom = ZOOM_CITY,
+            showMarker = false,
+            markers = markers,
+            useAreaCircles = true,
+            modifier = Modifier.fillMaxWidth().height(150.dp)
+        )
     }
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -530,6 +547,18 @@ private fun PublicLocation(incident: IncidentDetail) {
     ) {
         Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(R.string.incident_public_notice), style = MaterialTheme.typography.bodySmall)
+    }
+    if (mapExpanded) {
+        ReadOnlyFullScreenMap(
+            title = stringResource(R.string.location_approximate),
+            latitude = incident.latitude,
+            longitude = incident.longitude,
+            zoom = ZOOM_CITY,
+            showMarker = false,
+            markers = markers,
+            useAreaCircles = true,
+            onClose = { mapExpanded = false }
+        )
     }
 }
 
