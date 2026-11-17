@@ -30,6 +30,31 @@ class AuthRepository(private val supabase: SupabaseClient) {
     var email2faVerifiedInSession: Boolean = false
         private set
 
+    @Volatile
+    var activeOtpEmail: String = ""
+        private set
+
+    @Volatile
+    var otpExpiresAtMs: Long = 0L
+        private set
+
+    fun remainingOtpSeconds(email: String): Int {
+        val target = email.trim()
+        if (target.isBlank() || !activeOtpEmail.equals(target, ignoreCase = true)) return 0
+        val diffMs = otpExpiresAtMs - System.currentTimeMillis()
+        return if (diffMs > 0L) ((diffMs + 999L) / 1000L).toInt().coerceAtMost(60) else 0
+    }
+
+    fun markOtpActive(email: String, durationSeconds: Int = 60) {
+        activeOtpEmail = email.trim()
+        otpExpiresAtMs = System.currentTimeMillis() + durationSeconds * 1000L
+    }
+
+    fun clearActiveOtp() {
+        activeOtpEmail = ""
+        otpExpiresAtMs = 0L
+    }
+
     val sessionStatus: StateFlow<io.github.jan.supabase.auth.status.SessionStatus>
         get() = supabase.auth.sessionStatus
 
@@ -271,12 +296,27 @@ class AuthRepository(private val supabase: SupabaseClient) {
 
     suspend fun sendEmailOtp(email: String): Result<Unit> =
         withContext(Dispatchers.IO) {
+            val target = email.trim()
+            if (remainingOtpSeconds(target) > 0) {
+                return@withContext Result.success(Unit)
+            }
             runCatching {
                 supabase.auth.signInWith(OTP) {
-                    this.email = email.trim()
+                    this.email = target
                     this.createUser = false
                 }
+                markOtpActive(target, 60)
                 Unit
+            }.recoverCatching { err ->
+                val msg = err.message.orEmpty()
+                val rateLimitMatch = Regex("""after\s+(\d+)\s+seconds""", RegexOption.IGNORE_CASE).find(msg)
+                if (rateLimitMatch != null || msg.contains("over_email_send_rate_limit", ignoreCase = true) || msg.contains("429")) {
+                    val waitSec = rateLimitMatch?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(1, 60) ?: 60
+                    markOtpActive(target, waitSec)
+                    Unit
+                } else {
+                    throw err
+                }
             }
         }
 
@@ -289,6 +329,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
                     token = token.trim()
                 )
                 email2faVerifiedInSession = true
+                clearActiveOtp()
                 Unit
             }
         }

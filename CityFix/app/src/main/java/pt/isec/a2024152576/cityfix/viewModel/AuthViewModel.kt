@@ -90,10 +90,10 @@ class AuthViewModel(
 
     fun login() {
         val current = _loginState.value
-        if (!current.isValid) return
+        if (current.isLoading || !current.isValid) return
+        _loginState.update { it.copy(isLoading = true, formError = null) }
 
         viewModelScope.launch {
-            _loginState.update { it.copy(isLoading = true, formError = null) }
             val result = authRepository.signIn(current.email, current.password)
             result.onSuccess {
                 _loginState.value = LoginUiState(isSuccess = true)
@@ -254,6 +254,7 @@ class AuthViewModel(
 
     fun register() {
         val current = _registerState.value
+        if (current.isLoading) return
         if (current.name.isBlank() || current.email.isBlank() || current.phone.isBlank() ||
             current.nif.isBlank() || current.password.isBlank()) {
             _registerState.update { it.copy(formError = R.string.error_fill_all_fields) }
@@ -268,8 +269,8 @@ class AuthViewModel(
             return
         }
 
+        _registerState.update { it.copy(isLoading = true, formError = null) }
         viewModelScope.launch {
-            _registerState.update { it.copy(isLoading = true, formError = null) }
 
             val result = if (current.profileType == ProfileType.CITIZEN) {
                 authRepository.signUpCitizen(
@@ -335,16 +336,24 @@ class AuthViewModel(
     private var currentFactorId: String? = null
     private var otpTimerJob: kotlinx.coroutines.Job? = null
 
-    fun startOtpTimer() {
+    fun startOtpTimer(email: String = _otpEmail.value) {
+        val target = email.trim()
         otpTimerJob?.cancel()
-        _otpTimerSeconds.value = 60
+        val initialRemaining = authRepository.remainingOtpSeconds(target).let { if (it > 0) it else 60 }
+        if (authRepository.remainingOtpSeconds(target) <= 0 && target.isNotBlank()) {
+            authRepository.markOtpActive(target, initialRemaining)
+        }
+        _otpTimerSeconds.value = initialRemaining
         _canResendOtp.value = false
         _isOtpExpired.value = false
         otpTimerJob = viewModelScope.launch {
-            for (sec in 59 downTo 0) {
-                kotlinx.coroutines.delay(1000)
-                _otpTimerSeconds.value = sec
+            while (true) {
+                val rem = authRepository.remainingOtpSeconds(target)
+                _otpTimerSeconds.value = rem
+                if (rem <= 0) break
+                kotlinx.coroutines.delay(250L)
             }
+            _otpTimerSeconds.value = 0
             _isOtpExpired.value = true
             _canResendOtp.value = true
         }
@@ -352,15 +361,23 @@ class AuthViewModel(
 
     fun sendEmailOtp(email: String, onSuccess: () -> Unit = {}) {
         val target = email.trim()
-        if (target.isBlank()) return
+        if (target.isBlank() || _mfaLoading.value) return
         _otpEmail.value = target
-        viewModelScope.launch {
-            _mfaLoading.value = true
+
+        if (authRepository.remainingOtpSeconds(target) > 0) {
             _mfaError.value = null
+            startOtpTimer(target)
+            onSuccess()
+            return
+        }
+
+        _mfaLoading.value = true
+        _mfaError.value = null
+        viewModelScope.launch {
             authRepository.sendEmailOtp(target).fold(
                 onSuccess = {
                     _mfaLoading.value = false
-                    startOtpTimer()
+                    startOtpTimer(target)
                     onSuccess()
                 },
                 onFailure = { err ->
@@ -380,21 +397,25 @@ class AuthViewModel(
 
     fun resendEmailOtp() {
         val email = _otpEmail.value
-        if (email.isNotBlank()) {
-            sendEmailOtp(email)
+        if (email.isBlank() || _mfaLoading.value) return
+        if (authRepository.remainingOtpSeconds(email) > 0) {
+            startOtpTimer(email)
+            return
         }
+        sendEmailOtp(email)
     }
 
     fun verifyEmailOtp(code: String, enable2fa: Boolean = false, onSuccess: () -> Unit = {}) {
+        if (_mfaLoading.value) return
         if (_isOtpExpired.value) {
             _mfaError.value = "Código expirado. Por favor solicite um novo código."
             return
         }
         val email = _otpEmail.value
         if (email.isBlank() || code.length != 6) return
+        _mfaLoading.value = true
+        _mfaError.value = null
         viewModelScope.launch {
-            _mfaLoading.value = true
-            _mfaError.value = null
             authRepository.verifyEmailOtp(email, code).fold(
                 onSuccess = {
                     if (enable2fa) {

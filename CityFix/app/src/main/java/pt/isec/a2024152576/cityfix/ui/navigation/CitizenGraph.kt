@@ -44,10 +44,10 @@ fun NavGraphBuilder.citizenGraph(
             filters = IncidentFilter.citizen,
             load = app.incidentRepository::myIncidents,
             changes = app.incidentRepository.incidentChanges(),
-            onIncidentClick = { navController.navigate(IncidentDetailRoute(it)) },
-            onPublicClick = { navController.navigate(PublicIncidentsRoute) },
+            onIncidentClick = { navController.navigateIfResumed(backStack, IncidentDetailRoute(it)) },
+            onPublicClick = { navController.navigateIfResumed(backStack, PublicIncidentsRoute) },
             onSignOutClick = onSignOut,
-            onNewIncidentClick = { navController.navigate(IncidentFormRoute()) },
+            onNewIncidentClick = { navController.navigateIfResumed(backStack, IncidentFormRoute()) },
             bottomBar = bottomBar
         )
     }
@@ -59,7 +59,7 @@ fun NavGraphBuilder.citizenGraph(
             app = app,
             incidentId = route.incidentId,
             view = IncidentView.CITIZEN,
-            onBackClick = { navController.navigateUp() }
+            onBackClick = { navController.popIfResumed(backStack) }
         )
     }
 
@@ -92,12 +92,12 @@ fun NavGraphBuilder.citizenGraph(
                     viewModel.disableMfa()
                 } else {
                     val email = app.authRepository.currentUserEmail() ?: ""
-                    navController.navigate(MfaChallengeRoute(email))
+                    navController.navigateIfResumed(backStack, MfaChallengeRoute(email))
                 }
             },
             onSaveClick = viewModel::saveProfile,
             onSignOutClick = onSignOut,
-            onBackClick = { navController.popBackStack() },
+            onBackClick = { navController.popIfResumed(backStack) },
             bottomBar = bottomBar
         )
     }
@@ -164,7 +164,7 @@ fun NavGraphBuilder.citizenGraph(
         val error by authViewModel.mfaError.collectAsStateWithLifecycle()
 
         LaunchedEffect(route.email) {
-            if (route.email.isNotBlank() && email != route.email) {
+            if (route.email.isNotBlank()) {
                 authViewModel.sendEmailOtp(route.email)
             }
         }
@@ -189,8 +189,9 @@ fun NavGraphBuilder.citizenGraph(
             },
             onResend = authViewModel::resendEmailOtp,
             onBackClick = {
-                authViewModel.clearOtp()
-                navController.popBackStack()
+                navController.popIfResumed(backStack) {
+                    authViewModel.clearOtp()
+                }
             }
         )
     }

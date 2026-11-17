@@ -140,7 +140,7 @@ fun CityFixRoot(
             val isEmailMfa = app.authRepository.isEmail2faEnabled() && userEmail.isNotBlank()
 
             LaunchedEffect(isEmailMfa, userEmail) {
-                if (isEmailMfa && otpEmail != userEmail) {
+                if (isEmailMfa) {
                     authViewModel.sendEmailOtp(userEmail)
                 }
             }
@@ -326,18 +326,32 @@ fun CityFixRoot(
         }
         else -> {
             val context = LocalContext.current
+            var isCheckingAnonymous by remember { mutableStateOf(false) }
             val checkAnonymousLocation: () -> Unit = {
-                coroutineScope.launch {
-                    val loc = app.locationRepository.current()
-                    if (loc != null) {
-                        val dist = GeoUtils.distance(GeoUtils.CENTER_LAT, GeoUtils.CENTER_LNG, loc.latitude, loc.longitude)
-                        if (dist > GeoUtils.ANON_RADIUS_M) {
-                            navController.navigate(AnonymousOutside10kmRoute(dist / 1000f))
-                        } else {
-                            navController.navigate(DashboardRoute)
+                if (!isCheckingAnonymous) {
+                    isCheckingAnonymous = true
+                    coroutineScope.launch {
+                        try {
+                            val loc = app.locationRepository.current()
+                            if (loc != null) {
+                                val dist = GeoUtils.distance(GeoUtils.CENTER_LAT, GeoUtils.CENTER_LNG, loc.latitude, loc.longitude)
+                                if (dist > GeoUtils.ANON_RADIUS_M) {
+                                    navController.navigate(AnonymousOutside10kmRoute(dist / 1000f)) {
+                                        launchSingleTop = true
+                                    }
+                                } else {
+                                    navController.navigate(DashboardRoute) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            } else {
+                                navController.navigate(AnonymousOutside10kmRoute(Float.MAX_VALUE)) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        } finally {
+                            isCheckingAnonymous = false
                         }
-                    } else {
-                        navController.navigate(AnonymousOutside10kmRoute(Float.MAX_VALUE))
                     }
                 }
             }

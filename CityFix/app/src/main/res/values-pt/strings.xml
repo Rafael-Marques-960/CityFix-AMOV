@@ -185,7 +185,6 @@
     <string name="mfa_resend">Reenviar código</string>
     <string name="mfa_verify">Verificar código</string>
     <string name="mfa_invalid_code">Código de verificação inválido ou expirado.</string>
-    <string name="login_with_otp">Entrar com Código por Email (2FA)</string>
     <string name="error_enter_email_first">Introduza o email primeiro para receber o código.</string>
     <string name="mfa_enroll_title">Configurar 2FA por Email</string>
     <string name="mfa_enroll_instruction">Introduza o código de 6 dígitos enviado para o seu email.</string>
