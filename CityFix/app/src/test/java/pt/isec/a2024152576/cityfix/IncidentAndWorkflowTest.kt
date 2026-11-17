@@ -141,6 +141,21 @@ class IncidentAndWorkflowTest {
         assertFalse(IncidentDetailUiState(incident = operatorResolved, isLoading = false).canReopen)
     }
 
+    @OptIn(ExperimentalTime::class)
+    @Test
+    fun shortenedReopenLimit_blocksReopenImmediatelyAfterShortLimitExpires() {
+        val shortenedLimitMs = 5_000L // 5 seconds shortened limit
+        val nowMs = System.currentTimeMillis()
+        val twoSecondsAgoIso = Instant.fromEpochMilliseconds(nowMs - 2_000L).toString()
+        val sixSecondsAgoIso = Instant.fromEpochMilliseconds(nowMs - 6_000L).toString()
+
+        val withinShortLimit = TimeUtils.millis(twoSecondsAgoIso) + shortenedLimitMs > nowMs
+        val pastShortLimit = TimeUtils.millis(sixSecondsAgoIso) + shortenedLimitMs > nowMs
+
+        assertTrue(withinShortLimit)
+        assertFalse(pastShortLimit)
+    }
+
     @Test
     fun infoRequestAnswer_onlyAllowedForCounterparty() {
         val detail = IncidentDetail(
