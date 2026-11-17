@@ -1,5 +1,7 @@
 package pt.isec.a2024152576.cityfix.data
 
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
@@ -229,6 +231,14 @@ class IncidentRepository(
             Unit
         }
     }
+
+    suspend fun startWorkPending(incidentId: Long): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                supabase.postgrest.rpc("start_work_pending", buildJsonObject { put("p_incident", incidentId) })
+                Unit
+            }
+        }
 
     suspend fun changeStatus(incidentId: Long, status: IncidentStatus, note: String? = null): Result<Unit> =
         withContext(Dispatchers.IO) {

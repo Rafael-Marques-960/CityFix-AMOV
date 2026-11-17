@@ -56,7 +56,8 @@ data class IncidentDetailUiState(
                 incident?.history?.lastOrNull { it.status == IncidentStatus.INFO_REQUEST }?.changedBy != userId
 
     val canStartWork: Boolean
-        get() = isOperator && status == IncidentStatus.OPEN
+        get() = isOperator && (status == IncidentStatus.OPEN ||
+                (status == IncidentStatus.INFO_REQUEST && incident?.previousStatus == IncidentStatus.OPEN))
 
     val canAddProof: Boolean
         get() = isOperator && status == IncidentStatus.IN_RESOLUTION
@@ -164,7 +165,12 @@ class IncidentDetailViewModel(
     }
 
     fun startWork() = action {
-        incidentRepository.changeStatus(incidentId, IncidentStatus.IN_RESOLUTION).onSuccess { refresh() }
+        val result = if (_state.value.incident?.status == IncidentStatus.INFO_REQUEST) {
+            incidentRepository.startWorkPending(incidentId)
+        } else {
+            incidentRepository.changeStatus(incidentId, IncidentStatus.IN_RESOLUTION)
+        }
+        result.onSuccess { refresh() }
     }
 
     fun resolve() = action {
