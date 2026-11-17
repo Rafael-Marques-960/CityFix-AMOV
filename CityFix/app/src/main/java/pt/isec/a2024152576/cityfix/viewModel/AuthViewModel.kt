@@ -223,7 +223,19 @@ class AuthViewModel(
 
     fun register() {
         val current = _registerState.value
-        if (!current.isValid) return
+        if (current.name.isBlank() || current.email.isBlank() || current.phone.isBlank() ||
+            current.nif.isBlank() || current.password.isBlank()) {
+            _registerState.update { it.copy(formError = R.string.error_fill_all_fields) }
+            return
+        }
+        if (current.profileType == ProfileType.CITIZEN && (current.latitude == null || current.longitude == null)) {
+            _registerState.update { it.copy(formError = R.string.error_location_required) }
+            return
+        }
+        if (!current.isValid) {
+            _registerState.update { it.copy(formError = R.string.error_register_failed) }
+            return
+        }
 
         viewModelScope.launch {
             _registerState.update { it.copy(isLoading = true, formError = null) }

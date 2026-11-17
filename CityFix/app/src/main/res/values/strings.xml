@@ -15,6 +15,8 @@
     <string name="error_invalid_nif">Invalid NIF (9 digits required)</string>
     <string name="error_nif_taken">This NIF is already registered</string>
     <string name="error_register_failed">Registration failed. Please check your data</string>
+    <string name="error_location_required">Please tap the map to choose your residence location</string>
+    <string name="error_fill_all_fields">Please fill in all required fields</string>
     <string name="auth_email">Email</string>
     <string name="auth_password">Password</string>
     <string name="auth_name">Full Name</string>

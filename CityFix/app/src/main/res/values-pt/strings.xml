@@ -13,6 +13,8 @@
     <string name="error_invalid_nif">NIF inválido (9 dígitos com dígito de controlo)</string>
     <string name="error_nif_taken">Este NIF já se encontra registado</string>
     <string name="error_register_failed">Falha no registo. Verifique os dados inseridos</string>
+    <string name="error_location_required">Por favor toque no mapa para escolher a sua localização</string>
+    <string name="error_fill_all_fields">Por favor preencha todos os campos obrigatórios</string>
     <string name="auth_email">Email</string>
     <string name="auth_password">Palavra-passe</string>
     <string name="auth_name">Nome Completo</string>
