@@ -276,7 +276,8 @@ fun CityFixRoot(
                     onSignOut = {
                         authViewModel.clearLoginState()
                         sessionViewModel.signOut()
-                    }
+                    },
+                    onProfileUpdated = sessionViewModel::evaluateAuthenticatedSession
                 )
             }
         }

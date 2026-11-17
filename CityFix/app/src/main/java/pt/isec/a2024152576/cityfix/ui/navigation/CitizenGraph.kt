@@ -30,7 +30,8 @@ import pt.isec.a2024152576.cityfix.viewmodel.ProfileViewModel
 fun NavGraphBuilder.citizenGraph(
     app: CityFixApp,
     navController: NavController,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onProfileUpdated: () -> Unit = {}
 ) {
     val bottomBar = @Composable {
         CitizenBottomBar(navController = navController)
@@ -73,6 +74,12 @@ fun NavGraphBuilder.citizenGraph(
 
         LaunchedEffect(Unit) {
             viewModel.loadProfile()
+        }
+
+        LaunchedEffect(state.isSaveSuccess) {
+            if (state.isSaveSuccess) {
+                onProfileUpdated()
+            }
         }
 
         ProfileScreen(
