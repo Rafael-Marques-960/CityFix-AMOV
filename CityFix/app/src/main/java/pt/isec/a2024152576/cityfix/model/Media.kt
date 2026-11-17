@@ -8,7 +8,8 @@ data class PickedMedia(
     val id: String,
     val type: MediaType,
     val path: String,
-    val thumbPath: String
+    val thumbPath: String,
+    val uploaded: Boolean = false
 )
 
 @Serializable

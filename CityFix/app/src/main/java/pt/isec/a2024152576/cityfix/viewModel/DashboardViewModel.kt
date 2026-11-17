@@ -40,7 +40,8 @@ class DashboardViewModel(
                 .map { it.latitude to it.longitude }
             incidentRepository.dashboardStats().fold(
                 onSuccess = { stats ->
-                    val activeCount = kotlin.math.round((stats.total * stats.activePct) / 100.0).toInt()
+                    val activePct = stats.activePct ?: 0.0
+                    val activeCount = kotlin.math.round((stats.total * activePct) / 100.0).toInt()
                     val avgString = stats.avgResolutionHours?.let { hours ->
                         val totalHours = hours.toLong()
                         "${totalHours / 24} d ${totalHours % 24} h"
@@ -50,7 +51,7 @@ class DashboardViewModel(
                         it.copy(
                             totalTickets = stats.total,
                             activeTicketsCount = activeCount,
-                            activeTicketsPercent = stats.activePct.toInt(),
+                            activeTicketsPercent = activePct.toInt(),
                             avgRepairTime = avgString,
                             nearbyMarkers = nearby,
                             isLoading = false

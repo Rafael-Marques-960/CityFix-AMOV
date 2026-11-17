@@ -19,8 +19,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as CityFixApp
-        openImpactForm.value = intent.getBooleanExtra("openImpactForm", false)
-        if (savedInstanceState == null) openIncidentId.value = incidentIdOf(intent)
+        if (savedInstanceState == null) consumeExtras(intent)
         setContent {
             val open by openImpactForm.collectAsState()
             val incidentId by openIncidentId.collectAsState()
@@ -39,8 +38,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        consumeExtras(intent)
+    }
+
+    private fun consumeExtras(intent: Intent) {
         openImpactForm.value = intent.getBooleanExtra("openImpactForm", false)
         openIncidentId.value = incidentIdOf(intent)
+        intent.removeExtra("openImpactForm")
+        intent.removeExtra("incidentId")
     }
 
     private fun incidentIdOf(intent: Intent): Long? {

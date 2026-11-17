@@ -154,6 +154,19 @@ fun PublicIncident.toSummary() = IncidentSummary(
     longitude = longitude
 )
 
+private fun List<StatusChange>.withoutRepeatedStatus(): List<StatusChange> {
+    val result = mutableListOf<StatusChange>()
+    forEach { change ->
+        val last = result.lastOrNull()
+        if (last == null || last.status != change.status) {
+            result.add(change)
+        } else if (last.note.isNullOrBlank() && !change.note.isNullOrBlank()) {
+            result[result.lastIndex] = last.copy(note = change.note)
+        }
+    }
+    return result
+}
+
 fun Incident.toDetail(view: IncidentView) = IncidentDetail(
     id = id,
     view = view,
@@ -169,7 +182,7 @@ fun Incident.toDetail(view: IncidentView) = IncidentDetail(
     media = media,
     isPrivate = visibility == Visibility.PRIVATE,
     authorCount = authorCount,
-    history = history.sortedBy { it.createdAt },
+    history = history.sortedBy { it.createdAt }.withoutRepeatedStatus(),
     contacts = reports.map { it.contact }
 )
 
@@ -196,9 +209,9 @@ enum class IncidentFilter(val statuses: Set<IncidentStatus>) {
     RESOLVED(setOf(IncidentStatus.RESOLVED, IncidentStatus.CLOSED));
 
     companion object {
-        val citizen = listOf(ALL, OPEN, IN_PROGRESS, RESOLVED)
+        val citizen = listOf(ALL, OPEN, INFO_REQUEST, IN_PROGRESS, RESOLVED)
         val public = listOf(ALL, OPEN, IN_PROGRESS, INFO_REQUEST)
-        val operator = listOf(ALL, OPEN, INFO_REQUEST, IN_PROGRESS)
+        val operator = listOf(ALL, OPEN, INFO_REQUEST, IN_PROGRESS, RESOLVED)
     }
 }
 

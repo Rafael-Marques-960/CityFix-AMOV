@@ -196,7 +196,7 @@ fun CityFixRoot(
                         }
                         val pendingIntent = PendingIntent.getActivity(
                             context,
-                            0,
+                            NotificationHelper.IMPACT_REQUEST_CODE,
                             intent,
                             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                         )
@@ -293,10 +293,10 @@ fun CityFixRoot(
 
             OperatorPermissions(onLocationGranted = { locationGranted = true })
 
-            DisposableEffect(locationGranted) {
-                val serviceIntent = Intent(context, ProximityService::class.java)
-                if (locationGranted) ContextCompat.startForegroundService(context, serviceIntent)
-                onDispose { context.stopService(serviceIntent) }
+            LaunchedEffect(locationGranted) {
+                if (locationGranted) {
+                    ContextCompat.startForegroundService(context, Intent(context, ProximityService::class.java))
+                }
             }
 
             LaunchedEffect(state.profile.id) {
@@ -318,6 +318,7 @@ fun CityFixRoot(
                     app = app,
                     navController = operatorNavController,
                     onSignOut = {
+                        context.stopService(Intent(context, ProximityService::class.java))
                         authViewModel.clearLoginState()
                         sessionViewModel.signOut()
                     }

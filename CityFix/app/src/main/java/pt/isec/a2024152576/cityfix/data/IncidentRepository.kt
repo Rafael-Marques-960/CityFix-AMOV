@@ -15,7 +15,9 @@ import io.github.jan.supabase.realtime.decodeRecord
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -289,16 +291,22 @@ class IncidentRepository(
     }
 
     private inline fun <reified T : PostgresAction> changes(table: String, column: String? = null, id: Long? = null): Flow<T> = flow {
-        val channel = supabase.channel("$table-$id-${System.nanoTime()}")
-        val updates = channel.postgresChangeFlow<T>("public") {
-            this.table = table
-            if (column != null && id != null) filter(column, FilterOperator.EQ, id)
-        }
-        channel.subscribe()
-        try {
-            emitAll(updates)
-        } finally {
-            withContext(NonCancellable) { supabase.realtime.removeChannel(channel) }
+        while (true) {
+            val channel = supabase.channel("$table-$id-${System.nanoTime()}")
+            try {
+                val updates = channel.postgresChangeFlow<T>("public") {
+                    this.table = table
+                    if (column != null && id != null) filter(column, FilterOperator.EQ, id)
+                }
+                channel.subscribe()
+                emitAll(updates)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            } finally {
+                withContext(NonCancellable) { runCatching { supabase.realtime.removeChannel(channel) } }
+            }
+            delay(5000)
         }
     }
 
@@ -315,16 +323,23 @@ class IncidentRepository(
     @Serializable
     data class DashboardStatsDto(
         val total: Int = 0,
-        @SerialName("active_pct") val activePct: Double = 0.0,
+        @SerialName("active_pct") val activePct: Double? = null,
         @SerialName("avg_resolution_hours") val avgResolutionHours: Double? = null
     )
 
     suspend fun dashboardStats(): Result<DashboardStatsDto> = withContext(Dispatchers.IO) {
-        runCatching {
+        val result = runCatching {
             supabase.postgrest.rpc("dashboard_stats")
                 .decodeList<DashboardStatsDto>()
                 .firstOrNull() ?: DashboardStatsDto()
         }
+        result.onSuccess { cache?.write("dashboard_stats", DashboardStatsDto.serializer(), it) }
+        if (result.isFailure) {
+            cache?.read("dashboard_stats", DashboardStatsDto.serializer())?.let {
+                return@withContext Result.success(it)
+            }
+        }
+        result
     }
 
     suspend fun updateStatus(id: Long, status: pt.isec.a2024152576.cityfix.model.IncidentStatus): Result<Unit> = withContext(Dispatchers.IO) {

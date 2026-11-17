@@ -29,6 +29,9 @@ object NotificationHelper {
     const val PROXIMITY_OFFSET = 300_000
     const val UPLOAD_OFFSET = 400_000
     const val SERVICE_ID = 10
+    const val IMPACT_REQUEST_CODE = 9000
+    const val SERVICE_REQUEST_CODE = 9001
+    private const val INCIDENT_REQUEST_BASE = 1_000_000
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -120,7 +123,7 @@ object NotificationHelper {
         }
         return PendingIntent.getActivity(
             context,
-            incidentId.toInt(),
+            INCIDENT_REQUEST_BASE + incidentId.toInt(),
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -132,7 +135,7 @@ object NotificationHelper {
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            0,
+            SERVICE_REQUEST_CODE,
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

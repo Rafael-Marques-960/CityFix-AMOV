@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -27,6 +28,17 @@ class UploadQueue(private val context: Context) {
 
     companion object {
         const val UPLOAD_TAG = "incident_upload"
+
+        fun isPermanent(error: Throwable?): Boolean {
+            if (error == null) return false
+            val message = error.message ?: ""
+            if (message.contains("Only active citizens") ||
+                message.contains("Category is not active") ||
+                message.contains("row-level security")
+            ) return true
+            val status = (error as? RestException)?.statusCode ?: return false
+            return status in 400..499 && status != 401 && status != 408 && status != 429
+        }
     }
 
     fun isOnline(): Boolean {

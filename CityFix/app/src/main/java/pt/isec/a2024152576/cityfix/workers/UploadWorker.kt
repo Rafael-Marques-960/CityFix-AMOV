@@ -9,6 +9,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import pt.isec.a2024152576.cityfix.CityFixApp
 import pt.isec.a2024152576.cityfix.R
+import pt.isec.a2024152576.cityfix.data.UploadQueue
 import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.model.PendingIncident
 import pt.isec.a2024152576.cityfix.utils.NotificationHelper
@@ -31,7 +32,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         return try {
             app.supabase.auth.awaitInitialization()
             if (app.supabase.auth.currentUserOrNull() == null) {
-                return retryOrFail(app, file, current)
+                return Result.retry()
             }
 
             if (current.incidentId == null) {
@@ -41,8 +42,13 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 current = current.copy(incidentId = id)
                 file.writeText(Json.encodeToString(current))
             }
-            app.mediaRepository.upload(current.incidentId!!, current.media).getOrElse {
-                return retryOrFail(app, file, current, it)
+            for (item in current.media) {
+                if (item.uploaded) continue
+                app.mediaRepository.uploadOne(current.incidentId!!, item).getOrElse {
+                    return retryOrFail(app, file, current, it)
+                }
+                current = current.copy(media = current.media.map { if (it.id == item.id) it.copy(uploaded = true) else it })
+                file.writeText(Json.encodeToString(current))
             }
 
             current.media.forEach { app.mediaRepository.delete(it) }
@@ -85,10 +91,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         pending: PendingIncident?,
         error: Throwable? = null
     ): Result {
-        val permanent = error?.message?.let {
-            it.contains("Only active citizens") || it.contains("Category is not active")
-        } == true
-        return if (permanent || runAttemptCount >= 3) {
+        return if (UploadQueue.isPermanent(error)) {
             fail(app, file, pending)
         } else {
             Result.retry()

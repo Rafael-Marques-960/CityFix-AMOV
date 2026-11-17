@@ -7,6 +7,7 @@ import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import pt.isec.a2024152576.cityfix.CityFixApp
+import pt.isec.a2024152576.cityfix.data.UploadQueue
 import pt.isec.a2024152576.cityfix.model.PickedMedia
 
 class ProofUploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -25,22 +26,22 @@ class ProofUploadWorker(context: Context, params: WorkerParameters) : CoroutineW
 
         return try {
             app.supabase.auth.awaitInitialization()
-            val result = app.mediaRepository.upload(incidentId, listOf(media), proof = true)
+            val result = app.mediaRepository.uploadOne(incidentId, media, proof = true)
             if (result.isSuccess) {
                 app.mediaRepository.delete(media)
                 Result.success()
             } else {
-                retryOrFail(app, media)
+                retryOrFail(app, media, result.exceptionOrNull())
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            retryOrFail(app, media)
+            retryOrFail(app, media, e)
         }
     }
 
-    private fun retryOrFail(app: CityFixApp, media: PickedMedia): Result {
-        return if (runAttemptCount >= 3) {
+    private fun retryOrFail(app: CityFixApp, media: PickedMedia, error: Throwable?): Result {
+        return if (UploadQueue.isPermanent(error)) {
             app.mediaRepository.delete(media)
             Result.failure()
         } else {

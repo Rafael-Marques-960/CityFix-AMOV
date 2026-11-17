@@ -51,27 +51,32 @@ class MediaRepository(
         File(media.thumbPath).delete()
     }
 
-    suspend fun upload(incidentId: Long, media: List<PickedMedia>, proof: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun uploadOne(incidentId: Long, item: PickedMedia, proof: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val uid = supabase.auth.currentUserOrNull()?.id ?: error("Not signed in")
             val bucket = supabase.storage.from(BUCKET)
-            val rows = media.map { item ->
-                val folder = "$uid/$incidentId"
-                val name = File(item.path).name
-                bucket.upload("$folder/$name", File(item.path).readBytes())
-                bucket.upload("$folder/${item.id}_thumb.jpg", File(item.thumbPath).readBytes())
-                IncidentMediaInsert(
-                    incidentId = incidentId,
-                    uploaderId = uid,
-                    mediaType = item.type,
-                    url = bucket.publicUrl("$folder/$name"),
-                    thumbUrl = bucket.publicUrl("$folder/${item.id}_thumb.jpg"),
-                    proof = proof
-                )
-            }
-            supabase.postgrest.from("incident_media").insert(rows)
+            val folder = "$uid/$incidentId"
+            val name = File(item.path).name
+            bucket.upload("$folder/$name", File(item.path).readBytes()) { upsert = true }
+            bucket.upload("$folder/${item.id}_thumb.jpg", File(item.thumbPath).readBytes()) { upsert = true }
+            val row = IncidentMediaInsert(
+                incidentId = incidentId,
+                uploaderId = uid,
+                mediaType = item.type,
+                url = bucket.publicUrl("$folder/$name"),
+                thumbUrl = bucket.publicUrl("$folder/${item.id}_thumb.jpg"),
+                proof = proof
+            )
+            supabase.postgrest.from("incident_media").insert(row)
             Unit
         }
+    }
+
+    suspend fun upload(incidentId: Long, media: List<PickedMedia>, proof: Boolean = false): Result<Unit> {
+        media.forEach { item ->
+            uploadOne(incidentId, item, proof).onFailure { return Result.failure(it) }
+        }
+        return Result.success(Unit)
     }
 
     companion object {

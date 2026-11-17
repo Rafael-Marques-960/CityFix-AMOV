@@ -25,8 +25,10 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "SUPABASE_URL", "\"${localProps.getProperty("SUPABASE_URL", "")}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${localProps.getProperty("SUPABASE_ANON_KEY", "")}\"")
+        val supabaseUrl = localProps.getProperty("SUPABASE_URL") ?: "https://lodlqqnfkpjdesnnrwgv.supabase.co"
+        val supabaseKey = localProps.getProperty("SUPABASE_ANON_KEY") ?: "sb_publishable_crkxHJxFKwCLJu3MvOABjQ_sskUPpWJ"
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseKey\"")
     }
 
     buildTypes {

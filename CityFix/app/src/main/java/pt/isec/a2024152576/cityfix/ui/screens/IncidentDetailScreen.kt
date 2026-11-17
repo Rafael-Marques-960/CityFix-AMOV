@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,13 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.res.painterResource
+import pt.isec.a2024152576.cityfix.ui.components.ReadOnlyFullScreenMap
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.delay
@@ -51,13 +56,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -501,24 +503,40 @@ private fun ClosingNotice(resolvedAt: String) {
 
 @Composable
 private fun PublicLocation(incident: IncidentDetail) {
-    val circleColor = MaterialTheme.colorScheme.primary
+    var expanded by remember { mutableStateOf(false) }
+    val marker = listOf(incident.latitude to incident.longitude)
     DetailCard(R.string.location_approximate) {
-        Box(contentAlignment = Alignment.Center) {
+        Box {
             OsmMap(
                 latitude = incident.latitude,
                 longitude = incident.longitude,
                 zoom = ZOOM_CITY,
                 showMarker = false,
+                markers = marker,
+                useAreaCircles = true,
                 modifier = Modifier.fillMaxWidth().height(150.dp)
             )
-            Canvas(Modifier.size(96.dp).clearAndSetSemantics { }) {
-                drawCircle(color = circleColor.copy(alpha = 0.2f))
-                drawCircle(
-                    color = circleColor,
-                    style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
+            IconButton(
+                onClick = { expanded = true },
+                modifier = Modifier.align(Alignment.TopEnd).requiredSize(48.dp)
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_expand),
+                    contentDescription = stringResource(R.string.map_expand),
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         }
+    }
+    if (expanded) {
+        ReadOnlyFullScreenMap(
+            title = stringResource(R.string.location_approximate),
+            latitude = incident.latitude,
+            longitude = incident.longitude,
+            markers = marker,
+            useAreaCircles = true,
+            onClose = { expanded = false }
+        )
     }
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),

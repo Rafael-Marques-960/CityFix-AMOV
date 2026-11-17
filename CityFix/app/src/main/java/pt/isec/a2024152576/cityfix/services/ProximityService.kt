@@ -11,6 +11,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,13 +47,24 @@ class ProximityService : Service() {
     override fun onCreate() {
         super.onCreate()
         val notification = NotificationHelper.serviceNotification(this)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NotificationHelper.SERVICE_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        } else {
-            startForeground(NotificationHelper.SERVICE_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NotificationHelper.SERVICE_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            } else {
+                startForeground(NotificationHelper.SERVICE_ID, notification)
+            }
+        } catch (e: Exception) {
+            stopSelf()
+            return
         }
 
         serviceScope.launch {
+            val supabase = (applicationContext as CityFixApp).supabase
+            supabase.auth.awaitInitialization()
+            if (supabase.auth.currentUserOrNull() == null) {
+                stopSelf()
+                return@launch
+            }
             loadIncidents()
             repository.incidentChanges()
                 .catch { }
