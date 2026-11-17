@@ -69,6 +69,7 @@ import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.services.ImpactDetector
 import pt.isec.a2024152576.cityfix.services.ProximityService
 import pt.isec.a2024152576.cityfix.services.RealtimeNotifier
+import pt.isec.a2024152576.cityfix.services.RealtimeService
 import pt.isec.a2024152576.cityfix.ui.components.AnonymousBottomBar
 import pt.isec.a2024152576.cityfix.ui.components.NotificationPermissionRequest
 import pt.isec.a2024152576.cityfix.ui.components.OperatorPermissions
@@ -321,7 +322,7 @@ fun CityFixRoot(
             NotificationPermissionRequest()
 
             LaunchedEffect(state.profile.id) {
-                RealtimeNotifier(app).run(state.profile.id, false)
+                ContextCompat.startForegroundService(context, Intent(context, RealtimeService::class.java))
             }
 
             LaunchedEffect(openIncidentId) {
@@ -421,6 +422,7 @@ fun CityFixRoot(
                     app = app,
                     navController = citizenNavController,
                     onSignOut = {
+                        context.stopService(Intent(context, RealtimeService::class.java))
                         authViewModel.clearLoginState()
                         sessionViewModel.signOut()
                     },

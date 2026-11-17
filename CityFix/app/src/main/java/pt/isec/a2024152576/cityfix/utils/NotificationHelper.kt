@@ -29,6 +29,7 @@ object NotificationHelper {
     const val PROXIMITY_OFFSET = 300_000
     const val UPLOAD_OFFSET = 400_000
     const val SERVICE_ID = 10
+    const val REALTIME_SERVICE_ID = 11
     const val IMPACT_REQUEST_CODE = 9000
     const val SERVICE_REQUEST_CODE = 9001
     private const val INCIDENT_REQUEST_BASE = 1_000_000
