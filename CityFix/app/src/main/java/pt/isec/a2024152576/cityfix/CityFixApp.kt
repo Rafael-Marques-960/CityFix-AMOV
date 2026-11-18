@@ -20,7 +20,9 @@ import java.io.File
 class CityFixApp : Application() {
     val supabase by lazy {
         createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY) {
-            install(Auth)
+            install(Auth) {
+                enableLifecycleCallbacks = false
+            }
             install(Postgrest)
             install(Storage)
             install(Realtime)
