@@ -23,7 +23,7 @@ class ImpactDetector(private val context: Context, private val onImpact: () -> U
     companion object {
         const val IMPACT_THRESHOLD = 20.0f
         const val IMPACT_DEBOUNCE_MS = 10_000L
-        const val MIN_SPEED_MPS = 1.5f
+        const val MIN_SPEED_MPS = 1.0f
         const val FIX_TIMEOUT_MS = 10_000L
         const val LOCATION_INTERVAL_MS = 2000L
         const val LOCATION_MIN_INTERVAL_MS = 1000L
@@ -98,7 +98,7 @@ class ImpactDetector(private val context: Context, private val onImpact: () -> U
 
     private fun isMoving(): Boolean {
         if (!locationActive) return true
-        if (System.currentTimeMillis() - lastFixTime > FIX_TIMEOUT_MS) return false
+        if (System.currentTimeMillis() - lastFixTime > FIX_TIMEOUT_MS) return true
         return moving
     }
 
