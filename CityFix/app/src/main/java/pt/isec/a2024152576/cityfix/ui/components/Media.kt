@@ -151,7 +151,7 @@ private fun MediaMenuItem(icon: ImageVector, label: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MediaTile(item: PickedMedia, onRemove: () -> Unit) {
+fun MediaTile(item: PickedMedia, onRemove: () -> Unit) {
     val isVideo = item.type == MediaType.VIDEO
     Box(Modifier.size(TileSize)) {
         AsyncImage(

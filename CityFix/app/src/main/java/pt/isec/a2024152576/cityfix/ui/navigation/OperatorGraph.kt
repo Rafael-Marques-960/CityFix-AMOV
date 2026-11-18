@@ -1,5 +1,6 @@
 package pt.isec.a2024152576.cityfix.ui.navigation
 
+import kotlinx.coroutines.flow.merge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,7 +45,7 @@ fun NavGraphBuilder.operatorGraph(
                     list.map { it.copy(street = app.locationRepository.street(it.latitude, it.longitude)) }
                 }
             },
-            changes = app.incidentRepository.incidentChanges(),
+            changes = merge(app.incidentRepository.incidentChanges(), app.uploadQueue.actionChanges()),
             onIncidentClick = { navController.navigateIfResumed(backStack, IncidentDetailRoute(it)) },
             onSignOutClick = onSignOut,
             bottomBar = bottomBar

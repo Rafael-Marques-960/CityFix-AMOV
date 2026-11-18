@@ -2,24 +2,27 @@ package pt.isec.a2024152576.cityfix.viewmodel
 
 import android.net.Uri
 import androidx.annotation.StringRes
-import androidx.work.WorkInfo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.data.IncidentRepository
 import pt.isec.a2024152576.cityfix.data.MediaRepository
 import pt.isec.a2024152576.cityfix.data.UploadQueue
 import pt.isec.a2024152576.cityfix.model.IncidentDetail
+import pt.isec.a2024152576.cityfix.model.IncidentMedia
 import pt.isec.a2024152576.cityfix.model.IncidentStatus
 import pt.isec.a2024152576.cityfix.model.IncidentView
 import pt.isec.a2024152576.cityfix.model.Message
+import pt.isec.a2024152576.cityfix.model.PendingAction
+import pt.isec.a2024152576.cityfix.model.PickedMedia
 import pt.isec.a2024152576.cityfix.utils.TimeUtils
 
 enum class DetailDialog { NONE, REQUEST_INFO, REOPEN }
@@ -32,12 +35,17 @@ data class IncidentDetailUiState(
     val dialog: DetailDialog = DetailDialog.NONE,
     val isLoading: Boolean = true,
     val isBusy: Boolean = false,
-    val isUploadingProof: Boolean = false,
+    val pendingStatus: IncidentStatus? = null,
+    val pendingProofs: List<IncidentMedia> = emptyList(),
+    val draftProofs: List<PickedMedia> = emptyList(),
     @StringRes val error: Int? = null,
     @StringRes val actionError: Int? = null
 ) {
-    private val status: IncidentStatus?
-        get() = incident?.status
+    val status: IncidentStatus?
+        get() = pendingStatus ?: incident?.status
+
+    val hasPendingActions: Boolean
+        get() = pendingStatus != null || pendingProofs.isNotEmpty()
 
     private val isOperator: Boolean
         get() = incident?.view == IncidentView.OPERATOR
@@ -63,10 +71,11 @@ data class IncidentDetailUiState(
         get() = isOperator && status == IncidentStatus.IN_RESOLUTION
 
     val isWorking: Boolean
-        get() = isBusy || isUploadingProof
+        get() = isBusy
 
     val canResolve: Boolean
-        get() = canAddProof && !isUploadingProof && incident?.media?.any { it.proof } == true
+        get() = canAddProof && (draftProofs.isNotEmpty() || pendingProofs.isNotEmpty() ||
+                incident?.media?.any { it.proof } == true)
 
     val canReopen: Boolean
         get() {
@@ -91,6 +100,9 @@ class IncidentDetailViewModel(
     init {
         if (view != IncidentView.PUBLIC) {
             subscribeMessagesAndUpdates()
+        }
+        if (view == IncidentView.OPERATOR) {
+            watchActions()
         }
         refresh()
     }
@@ -177,37 +189,60 @@ class IncidentDetailViewModel(
         incidentRepository.changeStatus(incidentId, back, text).getOrThrow()
     }
 
-    fun startWork() = action {
-        val result = if (_state.value.incident?.status == IncidentStatus.INFO_REQUEST) {
-            incidentRepository.startWorkPending(incidentId)
-        } else {
-            incidentRepository.changeStatus(incidentId, IncidentStatus.IN_RESOLUTION)
+    private fun watchActions() {
+        viewModelScope.launch {
+            uploadQueue.actionChanges().collect { loadPending() }
         }
-        result.onSuccess { refresh() }
     }
 
-    fun resolve() = action {
-        incidentRepository.changeStatus(incidentId, IncidentStatus.RESOLVED).onSuccess { refresh() }
+    private suspend fun loadPending() {
+        val actions = withContext(Dispatchers.IO) { uploadQueue.pendingActions(incidentId) }
+        val proofs = actions.flatMap { it.media }
+            .filterNot { it.uploaded }
+            .mapIndexed { index, item -> IncidentMedia(-(index + 1L), item.type, item.path, item.thumbPath, proof = true) }
+        val hadPending = _state.value.hasPendingActions
+        _state.update { it.copy(pendingStatus = actions.lastOrNull()?.status, pendingProofs = proofs) }
+        if (hadPending && actions.isEmpty()) refresh()
+    }
+
+    private fun enqueue(action: PendingAction) {
+        _state.update { it.copy(actionError = null) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { uploadQueue.enqueueAction(action) }
+            loadPending()
+        }
+    }
+
+    fun startWork() {
+        val fromInfoRequest = _state.value.incident?.status == IncidentStatus.INFO_REQUEST
+        enqueue(PendingAction(incidentId, IncidentStatus.IN_RESOLUTION, fromInfoRequest))
+    }
+
+    fun resolve() {
+        val drafts = _state.value.draftProofs
+        _state.update { it.copy(draftProofs = emptyList()) }
+        enqueue(PendingAction(incidentId, IncidentStatus.RESOLVED, media = drafts))
+    }
+
+    fun onProofRemoved(media: PickedMedia) {
+        mediaRepository.delete(media)
+        _state.update { it.copy(draftProofs = it.draftProofs - media) }
+    }
+
+    override fun onCleared() {
+        _state.value.draftProofs.forEach { mediaRepository.delete(it) }
+        super.onCleared()
     }
 
     fun onProofPicked(uri: Uri) {
         viewModelScope.launch {
-            _state.update { it.copy(isUploadingProof = true, actionError = null) }
+            _state.update { it.copy(isBusy = true, actionError = null) }
             val media = mediaRepository.prepare(uri)
             if (media == null) {
-                _state.update { it.copy(isUploadingProof = false, actionError = R.string.error_action) }
+                _state.update { it.copy(isBusy = false, actionError = R.string.error_action) }
                 return@launch
             }
-            val workId = uploadQueue.enqueueProof(incidentId, media)
-            val info = uploadQueue.proofState(workId).first {
-                it?.state == WorkInfo.State.SUCCEEDED || it?.state == WorkInfo.State.FAILED
-            }
-            if (info?.state == WorkInfo.State.SUCCEEDED) {
-                _state.update { it.copy(isUploadingProof = false) }
-                refresh()
-            } else {
-                _state.update { it.copy(isUploadingProof = false, actionError = R.string.error_action) }
-            }
+            _state.update { it.copy(isBusy = false, draftProofs = it.draftProofs + media) }
         }
     }
 

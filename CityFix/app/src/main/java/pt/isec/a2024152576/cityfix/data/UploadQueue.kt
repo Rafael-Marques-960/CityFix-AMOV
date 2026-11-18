@@ -17,8 +17,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import pt.isec.a2024152576.cityfix.model.PendingIncident
-import pt.isec.a2024152576.cityfix.model.PickedMedia
-import pt.isec.a2024152576.cityfix.workers.ProofUploadWorker
+import pt.isec.a2024152576.cityfix.model.PendingAction
+import pt.isec.a2024152576.cityfix.workers.OperatorActionWorker
 import pt.isec.a2024152576.cityfix.workers.UploadWorker
 import java.io.File
 import java.util.UUID
@@ -28,6 +28,7 @@ class UploadQueue(private val context: Context) {
 
     companion object {
         const val UPLOAD_TAG = "incident_upload"
+        const val ACTION_TAG = "operator_action"
 
         fun isPermanent(error: Throwable?): Boolean {
             if (error == null) return false
@@ -63,24 +64,32 @@ class UploadQueue(private val context: Context) {
             .enqueueUniqueWork(file.name, ExistingWorkPolicy.KEEP, request)
     }
 
-    fun enqueueProof(incidentId: Long, media: PickedMedia): UUID {
-        val request = OneTimeWorkRequestBuilder<ProofUploadWorker>()
+    fun enqueueAction(action: PendingAction) {
+        val folder = actionFolder(action.incidentId).apply { mkdirs() }
+        val file = File(folder, "${System.currentTimeMillis()}_${UUID.randomUUID()}.json")
+        file.writeText(Json.encodeToString(action))
+
+        val request = OneTimeWorkRequestBuilder<OperatorActionWorker>()
             .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .setInputData(
-                workDataOf(
-                    "incidentId" to incidentId,
-                    "media" to Json.encodeToString(media)
-                )
-            )
+            .setInputData(workDataOf("incidentId" to action.incidentId))
+            .addTag(ACTION_TAG)
             .build()
-        WorkManager.getInstance(context).enqueue(request)
-        return request.id
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork("operator_action_${action.incidentId}", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
+
+    fun actionFiles(incidentId: Long): List<File> =
+        actionFolder(incidentId).listFiles()?.filter { it.extension == "json" }?.sortedBy { it.name } ?: emptyList()
+
+    fun pendingActions(incidentId: Long): List<PendingAction> =
+        actionFiles(incidentId).mapNotNull { runCatching { Json.decodeFromString<PendingAction>(it.readText()) }.getOrNull() }
+
+    fun actionChanges(): Flow<Unit> =
+        WorkManager.getInstance(context).getWorkInfosByTagFlow(ACTION_TAG).map { }
+
+    private fun actionFolder(incidentId: Long) = File(context.filesDir, "pending_actions/$incidentId")
 
     fun uploadChanges(): Flow<Unit> =
         WorkManager.getInstance(context).getWorkInfosByTagFlow(UPLOAD_TAG).map { }
-
-    fun proofState(id: UUID): Flow<WorkInfo?> =
-        WorkManager.getInstance(context).getWorkInfoByIdFlow(id)
 }

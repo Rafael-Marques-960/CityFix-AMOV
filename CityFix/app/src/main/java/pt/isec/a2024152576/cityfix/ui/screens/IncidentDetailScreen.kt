@@ -93,8 +93,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.graphics.vector.ImageVector
 import pt.isec.a2024152576.cityfix.model.IncidentMedia
+import pt.isec.a2024152576.cityfix.model.PickedMedia
 import pt.isec.a2024152576.cityfix.model.Message
 import pt.isec.a2024152576.cityfix.ui.components.AddMediaTile
+import pt.isec.a2024152576.cityfix.ui.components.MediaTile
 import pt.isec.a2024152576.cityfix.ui.components.TextInputDialog
 import pt.isec.a2024152576.cityfix.viewmodel.DetailDialog
 
@@ -112,6 +114,7 @@ fun IncidentDetailScreen(
     onStartWork: () -> Unit,
     onResolve: () -> Unit,
     onProofPicked: (Uri) -> Unit,
+    onProofRemoved: (PickedMedia) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -138,7 +141,8 @@ fun IncidentDetailScreen(
                     onOpenDialog = onOpenDialog,
                     onStartWork = onStartWork,
                     onResolve = onResolve,
-                    onProofPicked = onProofPicked
+                    onProofPicked = onProofPicked,
+                    onProofRemoved = onProofRemoved
                 )
                 state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.error != null -> CenteredMessage(
@@ -179,7 +183,8 @@ private fun IncidentDetailContent(
     onOpenDialog: (DetailDialog) -> Unit,
     onStartWork: () -> Unit,
     onResolve: () -> Unit,
-    onProofPicked: (Uri) -> Unit
+    onProofPicked: (Uri) -> Unit,
+    onProofRemoved: (PickedMedia) -> Unit
 ) {
     val context = LocalContext.current
     val visibility = stringResource(
@@ -206,9 +211,16 @@ private fun IncidentDetailContent(
     val topBlock: @Composable ColumnScope.() -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(incident.categoryName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            StatusBadge(incident.status)
+            StatusBadge(state.status ?: incident.status)
         }
         Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (state.hasPendingActions) {
+            Text(
+                stringResource(R.string.incident_pending_sync),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
 
         if (incident.view == IncidentView.CITIZEN && incident.status == IncidentStatus.RESOLVED && incident.resolvedAt != null) {
             ClosingNotice(incident.resolvedAt)
@@ -247,9 +259,9 @@ private fun IncidentDetailContent(
             }
         }
 
-        val proofs = incident.media.filter { it.proof }
+        val proofs = incident.media.filter { it.proof } + state.pendingProofs
         if (state.canAddProof) {
-            ProofCard(proofs, onProofPicked)
+            ProofCard(proofs, state.draftProofs, onProofPicked, onProofRemoved)
         } else if (proofs.isNotEmpty()) {
             SectionLabel(R.string.incident_proof)
             MediaGallery(proofs)
@@ -369,7 +381,12 @@ private fun ActionLabel(icon: ImageVector, @StringRes label: Int) {
 }
 
 @Composable
-private fun ProofCard(proofs: List<IncidentMedia>, onProofPicked: (Uri) -> Unit) {
+private fun ProofCard(
+    proofs: List<IncidentMedia>,
+    drafts: List<PickedMedia>,
+    onProofPicked: (Uri) -> Unit,
+    onProofRemoved: (PickedMedia) -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -385,6 +402,7 @@ private fun ProofCard(proofs: List<IncidentMedia>, onProofPicked: (Uri) -> Unit)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AddMediaTile(onProofPicked)
+                drafts.forEach { item -> MediaTile(item, onRemove = { onProofRemoved(item) }) }
                 MediaGallery(proofs, Modifier.weight(1f))
             }
         }
@@ -645,7 +663,8 @@ private fun IncidentDetailScreenPreview() {
             onConfirmDialog = {},
             onStartWork = {},
             onResolve = {},
-            onProofPicked = {}
+            onProofPicked = {},
+            onProofRemoved = {}
         )
     }
 }
@@ -687,7 +706,8 @@ private fun IncidentDetailScreenLandscapePreview() {
             onConfirmDialog = {},
             onStartWork = {},
             onResolve = {},
-            onProofPicked = {}
+            onProofPicked = {},
+            onProofRemoved = {}
         )
     }
 }

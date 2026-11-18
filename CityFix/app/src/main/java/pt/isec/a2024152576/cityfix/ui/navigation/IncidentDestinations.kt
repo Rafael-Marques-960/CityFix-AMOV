@@ -91,6 +91,7 @@ fun IncidentDetailDestination(
         onConfirmDialog = viewModel::confirmDialog,
         onStartWork = viewModel::startWork,
         onResolve = viewModel::resolve,
-        onProofPicked = viewModel::onProofPicked
+        onProofPicked = viewModel::onProofPicked,
+        onProofRemoved = viewModel::onProofRemoved
     )
 }

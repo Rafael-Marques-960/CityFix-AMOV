@@ -21,3 +21,11 @@ data class IncidentMediaInsert(
     @SerialName("thumb_url") val thumbUrl: String,
     val proof: Boolean = false
 )
+
+@Serializable
+data class PendingAction(
+    val incidentId: Long,
+    val status: IncidentStatus,
+    val fromInfoRequest: Boolean = false,
+    val media: List<PickedMedia> = emptyList()
+)
