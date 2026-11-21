@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import pt.isec.a2024152576.cityfix.CityFixApp
+import pt.isec.a2024152576.cityfix.model.ProfileType
 import pt.isec.a2024152576.cityfix.utils.NotificationHelper
 
 class RealtimeService : Service() {
@@ -44,7 +45,8 @@ class RealtimeService : Service() {
                 stopSelf()
                 return@launch
             }
-            RealtimeNotifier(app).run(uid, isOperator = false)
+            val isOperator = app.authRepository.getCurrentProfile()?.profileType == ProfileType.OPERATOR
+            RealtimeNotifier(app).run(uid, isOperator)
         }
     }
 
