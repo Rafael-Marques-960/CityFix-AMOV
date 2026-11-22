@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -118,10 +119,15 @@ fun CityFixRoot(
             }
         }
         is SessionState.Pending -> {
+            LifecycleResumeEffect(Unit) {
+                sessionViewModel.evaluateAuthenticatedSession()
+                onPauseOrDispose { }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
+                    .systemBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -154,7 +160,7 @@ fun CityFixRoot(
                         }
 
                         Text(
-                            text = stringResource(R.string.citizen_validation_title),
+                            text = stringResource(R.string.session_pending_title),
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
@@ -213,6 +219,7 @@ fun CityFixRoot(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
+                    .systemBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -245,7 +252,7 @@ fun CityFixRoot(
                         }
 
                         Text(
-                            text = stringResource(R.string.citizen_validation_title),
+                            text = stringResource(R.string.session_rejected_title),
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
@@ -510,6 +517,25 @@ fun CityFixRoot(
                 contract = ActivityResultContracts.RequestMultiplePermissions()
             ) {
                 checkAnonymousLocation()
+            }
+
+            LifecycleResumeEffect(Unit) {
+                val inAnonymousArea = runCatching { navController.getBackStackEntry(DashboardRoute) }.isSuccess
+                if (inAnonymousArea) {
+                    coroutineScope.launch {
+                        val loc = app.locationRepository.current()
+                        val dist = loc?.let {
+                            GeoUtils.distance(GeoUtils.CENTER_LAT, GeoUtils.CENTER_LNG, it.latitude, it.longitude)
+                        }
+                        if (dist == null || dist > GeoUtils.ANON_RADIUS_M) {
+                            navController.navigate(AnonymousOutside10kmRoute((dist ?: Float.MAX_VALUE) / 1000f)) {
+                                popUpTo(LoginRoute)
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                }
+                onPauseOrDispose { }
             }
 
             NavHost(

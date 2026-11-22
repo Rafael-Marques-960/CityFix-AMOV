@@ -27,8 +27,6 @@ class LifecycleAndNotificationsTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         NotificationHelper.createChannels(context)
 
-        // Incident #8 ("Water") is RESOLVED in Supabase.
-        // Simulate resolvedAt = 4 days and 1 hour ago (inside the final 24h window before day-5 closure).
         val fourDaysOneHourAgoMs = System.currentTimeMillis() - (4 * TimeUtils.DAY_MS + TimeUtils.HOUR_MS)
         val resolvedAtIso = Instant.fromEpochMilliseconds(fourDaysOneHourAgoMs).toString()
 
@@ -63,10 +61,8 @@ class LifecycleAndNotificationsTest {
         val createdAtMs = System.currentTimeMillis()
         val resolvedIso = Instant.fromEpochMilliseconds(createdAtMs).toString()
 
-        // Immediately (within 3s) -> reopen allowed
         assertTrue(TimeUtils.millis(resolvedIso) + shortenedLimitMs > System.currentTimeMillis())
 
-        // Wait past shortened 3s limit -> reopen blocked
         Thread.sleep(3_200L)
         assertFalse(TimeUtils.millis(resolvedIso) + shortenedLimitMs > System.currentTimeMillis())
     }
@@ -76,12 +72,10 @@ class LifecycleAndNotificationsTest {
         val incLat = 40.20500
         val incLng = -8.41500
 
-        // ~11 meters north -> inside 20m proximity alert radius
         val nearLat = 40.20510
         val distNear = GeoUtils.distance(nearLat, incLng, incLat, incLng)
         assertTrue("Expected <= 20m, was $distNear", distNear <= GeoUtils.PROXIMITY_RADIUS_M)
 
-        // ~33 meters north -> outside 25m exit hysteresis radius
         val farLat = 40.20530
         val distFar = GeoUtils.distance(farLat, incLng, incLat, incLng)
         assertTrue("Expected > ${ProximityService.EXIT_RADIUS_M}m, was $distFar", distFar > ProximityService.EXIT_RADIUS_M)

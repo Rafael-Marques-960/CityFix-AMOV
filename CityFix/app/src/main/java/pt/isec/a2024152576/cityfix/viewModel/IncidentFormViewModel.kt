@@ -158,7 +158,7 @@ class IncidentFormViewModel(
 
     fun submit() {
         val current = _state.value
-        if (!current.isValid) return
+        if (!current.isValid || current.isLoading || current.queued) return
 
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, formError = null, submittedId = null, queued = false, offline = false) }

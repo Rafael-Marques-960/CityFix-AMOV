@@ -64,7 +64,6 @@ class SessionViewModel(
             }
             val profile = authRepository.getCurrentProfile()
             if (profile == null) {
-                // Do not call authRepository.signOut() when offline or when profile cannot be fetched
                 if (_sessionState.value == SessionState.Loading) {
                     _sessionState.value = SessionState.Anonymous
                 }

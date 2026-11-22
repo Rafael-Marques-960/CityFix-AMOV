@@ -123,7 +123,7 @@ fun DashboardScreen(
                         )
                         StatCard(
                             icon = Icons.Default.Warning,
-                            value = "${state.activeTicketsPercent}%",
+                            value = if (state.totalTickets == 0) "—" else "${state.activeTicketsPercent}%",
                             title = stringResource(R.string.stat_active_tickets),
                             subtitle = stringResource(R.string.stat_active_sub)
                         )
@@ -185,7 +185,7 @@ fun DashboardScreen(
 
                     StatCard(
                         icon = Icons.Default.Warning,
-                        value = "${state.activeTicketsPercent}%",
+                        value = if (state.totalTickets == 0) "—" else "${state.activeTicketsPercent}%",
                         title = stringResource(R.string.stat_active_tickets),
                         subtitle = stringResource(R.string.stat_active_sub)
                     )

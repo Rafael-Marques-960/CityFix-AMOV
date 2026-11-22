@@ -20,7 +20,7 @@ class LocationRepository(context: Context) {
     @SuppressLint("MissingPermission")
     suspend fun current(): Location? = try {
         val tokenSource = CancellationTokenSource()
-        val fresh = withTimeoutOrNull(800L) {
+        val fresh = withTimeoutOrNull(5000L) {
             client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, tokenSource.token).await()
         }
         if (fresh != null) {
@@ -28,7 +28,7 @@ class LocationRepository(context: Context) {
         } else {
             tokenSource.cancel()
             val balancedSource = CancellationTokenSource()
-            withTimeoutOrNull(800L) {
+            withTimeoutOrNull(3000L) {
                 client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, balancedSource.token).await()
             } ?: run {
                 balancedSource.cancel()

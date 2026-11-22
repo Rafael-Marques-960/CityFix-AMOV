@@ -276,4 +276,10 @@
     <string name="sync_failed_text">Não foi possível enviar a ocorrência. Tente novamente.</string>
     <string name="incident_duplicate_title">Já existe uma ocorrência igual aqui</string>
     <string name="incident_duplicate_text">Há uma ocorrência #%1$d com a mesma categoria e situação a menos de 10 m. Ao submeter, a sua participação junta-se a ela como ocorrência de grupo.</string>
+    <string name="password_show">Mostrar password</string>
+    <string name="password_hide">Esconder password</string>
+    <string name="realtime_service_title">Notificações em tempo real ativas</string>
+    <string name="realtime_service_text">Será notificado de mudanças de estado e novas mensagens nas suas ocorrências.</string>
+    <string name="session_pending_title">Conta pendente</string>
+    <string name="session_rejected_title">Conta rejeitada</string>
 </resources>

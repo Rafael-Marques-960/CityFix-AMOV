@@ -24,6 +24,7 @@ import pt.isec.a2024152576.cityfix.model.ProfileStatus
 import pt.isec.a2024152576.cityfix.model.ProfileType
 import io.github.jan.supabase.storage.storage
 import java.io.File
+import pt.isec.a2024152576.cityfix.utils.ClosureScheduler
 
 
 class AuthRepository(
@@ -107,7 +108,7 @@ class AuthRepository(
                     NifAvailableParams(profileType, nif.trim())
                 ).decodeAs<Boolean>()
             } catch (e: Exception) {
-                false
+                true
             }
         }
 
@@ -249,9 +250,9 @@ class AuthRepository(
     private fun clearCachedProfile() {
         runCatching {
             context?.filesDir?.let { filesDir ->
-                File(File(filesDir, "cache"), "current_profile.json").delete()
-                File(File(filesDir, "cache"), "current_profile.json.json").delete()
+                File(filesDir, "cache").listFiles()?.forEach { it.delete() }
             }
+            context?.let { ClosureScheduler.cancelAll(it) }
         }
     }
 

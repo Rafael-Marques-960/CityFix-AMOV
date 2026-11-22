@@ -134,7 +134,11 @@ object NotificationHelper {
         )
     }
 
-    fun serviceNotification(context: Context): android.app.Notification {
+    fun serviceNotification(
+        context: Context,
+        titleRes: Int = R.string.proximity_service_title,
+        textRes: Int = R.string.proximity_service_text
+    ): android.app.Notification {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -146,8 +150,8 @@ object NotificationHelper {
         )
         return NotificationCompat.Builder(context, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.proximity_service_title))
-            .setContentText(context.getString(R.string.proximity_service_text))
+            .setContentTitle(context.getString(titleRes))
+            .setContentText(context.getString(textRes))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(pendingIntent)
             .setOngoing(true)

@@ -62,8 +62,8 @@ class ValidatorsTest {
         assertNotNull(Validators.nif("12345"))
         assertNotNull(Validators.nif("12345678A"))
         assertNotNull(Validators.nif("1234567890"))
-        assertNull(Validators.nif("012345678"))
-        assertNull(Validators.nif("123456780"))
+        assertNotNull(Validators.nif("012345678"))
+        assertNotNull(Validators.nif("123456780"))
         assertNull(Validators.nif("123456789"))
         assertNull(Validators.nif("501234560"))
     }

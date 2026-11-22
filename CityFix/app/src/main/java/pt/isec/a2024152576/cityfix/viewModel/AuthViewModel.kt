@@ -318,6 +318,10 @@ class AuthViewModel(
 
         _registerState.update { it.copy(isLoading = true, formError = null) }
         viewModelScope.launch {
+            if (!authRepository.isNifAvailable(current.profileType, current.nif)) {
+                _registerState.update { it.copy(isLoading = false, nifError = R.string.error_nif_taken) }
+                return@launch
+            }
 
             val result = if (current.profileType == ProfileType.CITIZEN) {
                 authRepository.signUpCitizen(
@@ -429,6 +433,7 @@ class AuthViewModel(
                 },
                 onFailure = { err ->
                     _mfaLoading.value = false
+                    _canResendOtp.value = true
                     val rawMsg = err.message.orEmpty().lowercase()
                     _mfaError.value = when {
                         rawMsg.contains("unexpected_failure") || rawMsg.contains("error sending") ->

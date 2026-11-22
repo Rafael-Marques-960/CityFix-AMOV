@@ -12,6 +12,7 @@ object ClosureScheduler {
 
     private const val FOUR_DAYS_MS = 4 * TimeUtils.DAY_MS
     private const val PREFS_NAME = "closure_reminders"
+    private const val REMIND_TAG = "closure_remind"
 
     fun schedule(context: Context, incidentId: Long, resolvedAtIso: String) {
         val resolvedMillis = TimeUtils.millis(resolvedAtIso)
@@ -29,6 +30,7 @@ object ClosureScheduler {
                     )
                 )
                 .setInitialDelay(remindDelayMs, TimeUnit.MILLISECONDS)
+                .addTag(REMIND_TAG)
                 .build()
 
             WorkManager.getInstance(context).enqueueUniqueWork(
@@ -48,6 +50,7 @@ object ClosureScheduler {
                             ClosureReminderWorker.KEY_ACTION to ClosureReminderWorker.ACTION_REMIND
                         )
                     )
+                    .addTag(REMIND_TAG)
                     .build()
 
                 WorkManager.getInstance(context).enqueueUniqueWork(
@@ -63,5 +66,10 @@ object ClosureScheduler {
         val workManager = WorkManager.getInstance(context)
         workManager.cancelUniqueWork("closure_remind_$incidentId")
         workManager.cancelUniqueWork("closure_auto_close_$incidentId")
+    }
+
+    fun cancelAll(context: Context) {
+        WorkManager.getInstance(context).cancelAllWorkByTag(REMIND_TAG)
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
     }
 }

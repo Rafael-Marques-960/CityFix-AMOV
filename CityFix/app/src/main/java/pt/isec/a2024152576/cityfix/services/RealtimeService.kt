@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import pt.isec.a2024152576.cityfix.CityFixApp
+import pt.isec.a2024152576.cityfix.R
 import pt.isec.a2024152576.cityfix.model.ProfileType
 import pt.isec.a2024152576.cityfix.utils.NotificationHelper
 
@@ -21,7 +22,11 @@ class RealtimeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val notification = NotificationHelper.serviceNotification(this)
+        val notification = NotificationHelper.serviceNotification(
+            this,
+            R.string.realtime_service_title,
+            R.string.realtime_service_text
+        )
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -51,6 +56,10 @@ class RealtimeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 

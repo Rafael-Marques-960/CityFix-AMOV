@@ -12,7 +12,7 @@
     <string name="error_email_domain">Email must belong to cm-coimbra.pt</string>
     <string name="error_invalid_phone">Invalid phone number</string>
     <string name="error_password_too_short">Password must have at least 8 characters</string>
-    <string name="error_invalid_nif">Invalid NIF (9 digits required)</string>
+    <string name="error_invalid_nif">Invalid NIF (9 digits with check digit)</string>
     <string name="error_nif_taken">This NIF is already registered</string>
     <string name="error_register_failed">Registration failed. Please check your data</string>
     <string name="error_location_required">Please tap the map to choose your residence location</string>
@@ -157,7 +157,7 @@
     <string name="profile_location">Location</string>
     <string name="profile_location_locked">%1$s · locked</string>
     <string name="profile_choose_photo">Choose photo</string>
-    <string name="profile_two_factor_title">Two-factor authentication is enabled</string>
+    <string name="profile_two_factor_title">Two-factor authentication</string>
     <string name="profile_two_factor_desc">Disable two-factor authentication</string>
     <string name="profile_two_factor_enable_desc">Enable two-factor authentication</string>
     <string name="profile_impact_title">Impact detection (suggest a ticket when a pothole is detected)</string>
@@ -278,4 +278,10 @@
     <string name="sync_failed_text">The ticket could not be sent. Try again.</string>
     <string name="incident_duplicate_title">A matching ticket already exists here</string>
     <string name="incident_duplicate_text">There is a ticket #%1$d with the same category and situation within 10 m. When you submit, your report joins it as a group ticket.</string>
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+    <string name="realtime_service_title">Real-time notifications active</string>
+    <string name="realtime_service_text">You will be notified about status changes and new messages on your tickets.</string>
+    <string name="session_pending_title">Account pending</string>
+    <string name="session_rejected_title">Account rejected</string>
 </resources>

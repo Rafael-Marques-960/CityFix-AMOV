@@ -144,7 +144,7 @@ class IncidentAndWorkflowTest {
     @OptIn(ExperimentalTime::class)
     @Test
     fun shortenedReopenLimit_blocksReopenImmediatelyAfterShortLimitExpires() {
-        val shortenedLimitMs = 5_000L // 5 seconds shortened limit
+        val shortenedLimitMs = 5_000L
         val nowMs = System.currentTimeMillis()
         val twoSecondsAgoIso = Instant.fromEpochMilliseconds(nowMs - 2_000L).toString()
         val sixSecondsAgoIso = Instant.fromEpochMilliseconds(nowMs - 6_000L).toString()

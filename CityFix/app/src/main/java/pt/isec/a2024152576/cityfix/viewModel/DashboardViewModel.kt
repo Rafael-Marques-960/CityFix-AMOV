@@ -44,7 +44,11 @@ class DashboardViewModel(
                     val activeCount = kotlin.math.round((stats.total * activePct) / 100.0).toInt()
                     val avgString = stats.avgResolutionHours?.let { hours ->
                         val totalHours = hours.toLong()
-                        "${totalHours / 24} d ${totalHours % 24} h"
+                        when {
+                            hours < 1.0 -> "< 1 h"
+                            totalHours < 24 -> "$totalHours h"
+                            else -> "${totalHours / 24} d ${totalHours % 24} h"
+                        }
                     } ?: "—"
 
                     _state.update {
